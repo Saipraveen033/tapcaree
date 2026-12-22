@@ -1,0 +1,6 @@
+{
+  "name": "TapCare",
+  "description": "Your Health. One Tap Away. Smart NFC medical identity cards, interactive 3D card customization, digital health records, AI report explanations, and multi-role healthcare dashboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

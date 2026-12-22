@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated TapCare user record with role assignment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["patient", "doctor", "hospital"] },
+        "tapCareId": { "type": "string", "maxLength": 32, "pattern": "^TC-[A-Z0-9\\-]+$" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "displayName", "email", "role", "tapCareId", "status", "createdAt", "updatedAt"]
+    },
+    "PatientProfile": {
+      "title": "Patient Profile",
+      "description": "Private medical identity profile owned by a patient",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "tapCareId": { "type": "string", "maxLength": 32 },
+        "dateOfBirth": { "type": "string", "maxLength": 32 },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"] },
+        "allergies": { "type": "string", "maxLength": 500 },
+        "chronicConditions": { "type": "string", "maxLength": 500 },
+        "emergencyNotes": { "type": "string", "maxLength": 500 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 24 },
+        "emergencyContactRelation": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "fullName", "tapCareId", "bloodGroup", "createdAt", "updatedAt"]
+    },
+    "EmergencyProfile": {
+      "title": "Emergency Profile",
+      "description": "Minimal opt-in emergency card information resolved by QR/NFC link",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "tapCareId": { "type": "string", "maxLength": 32 },
+        "enabled": { "type": "boolean" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"] },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 24 },
+        "criticalNote": { "type": "string", "maxLength": 280 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "tapCareId", "enabled", "displayName", "bloodGroup", "updatedAt"]
+    },
+    "MedicalRecord": {
+      "title": "Medical Record",
+      "description": "Patient document metadata and optional AI plain-language summary",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Lab Report", "Imaging", "Prescription", "Discharge Summary", "Vaccination", "Other"] },
+        "recordDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileMime": { "type": "string", "maxLength": 100 },
+        "fileSize": { "type": "integer" },
+        "aiSummary": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "title", "category", "recordDate", "createdAt", "updatedAt"]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Medication prescription linked to a patient",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "doctorName": { "type": "string", "maxLength": 120 },
+        "medication": { "type": "string", "maxLength": 160 },
+        "dosage": { "type": "string", "maxLength": 80 },
+        "frequency": { "type": "string", "maxLength": 80 },
+        "duration": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "doctorName", "medication", "dosage", "frequency", "status", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Medicine Reminder",
+      "description": "Daily medication schedule item for a patient",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "medicineName": { "type": "string", "maxLength": 120 },
+        "dosage": { "type": "string", "maxLength": 80 },
+        "timeLabel": { "type": "string", "maxLength": 40 },
+        "frequency": { "type": "string", "maxLength": 60 },
+        "takenToday": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "medicineName", "timeLabel", "takenToday", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Consultation booking between a patient and doctor",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "doctorName": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 32 },
+        "timeSlot": { "type": "string", "maxLength": 32 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "patientName", "doctorName", "department", "date", "timeSlot", "status", "createdAt", "updatedAt"]
+    },
+    "FamilyProfile": {
+      "title": "Family Profile",
+      "description": "Dependent family member profile managed by a patient",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "relation": { "type": "string", "maxLength": 60 },
+        "bloodGroup": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"] },
+        "tapCareId": { "type": "string", "maxLength": 32 },
+        "emergencyPhone": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["ownerId", "fullName", "relation", "bloodGroup", "tapCareId", "createdAt"]
+    },
+    "CardDesign": {
+      "title": "Card Design",
+      "description": "Saved 3D smart medical card customization preset",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "templateId": { "type": "string", "maxLength": 60 },
+        "cardTier": { "type": "string", "enum": ["standard", "plus", "premium"] },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "finish": { "type": "string", "enum": ["matte", "satin", "brushed-metal"] },
+        "patientName": { "type": "string", "maxLength": 80 },
+        "tapCareId": { "type": "string", "maxLength": 32 },
+        "bloodGroup": { "type": "string", "maxLength": 16 },
+        "emergencyContact": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "templateId", "cardTier", "primaryColor", "finish", "patientName", "tapCareId", "bloodGroup", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Card Product",
+      "description": "Editable TapCare NFC medical card product SKU",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 80 },
+        "priceInr": { "type": "integer" },
+        "description": { "type": "string", "maxLength": 500 },
+        "features": { "type": "array" },
+        "nfcEnabled": { "type": "boolean" },
+        "qrEnabled": { "type": "boolean" },
+        "material": { "type": "string", "maxLength": 80 },
+        "dispatchEstimate": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "stock": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["slug", "name", "priceInr", "description", "features", "nfcEnabled", "qrEnabled", "material", "dispatchEstimate", "stock", "active", "sortOrder", "updatedAt"]
+    },
+    "Order": {
+      "title": "Card Order",
+      "description": "Smart NFC card order with manufacturing and shipment tracking",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "mobile": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "pinCode": { "type": "string", "maxLength": 12 },
+        "itemsSummary": { "type": "string", "maxLength": 400 },
+        "quantity": { "type": "integer" },
+        "subtotalInr": { "type": "integer" },
+        "discountCode": { "type": "string", "maxLength": 32 },
+        "discountInr": { "type": "integer" },
+        "totalInr": { "type": "integer" },
+        "personalizationSummary": { "type": "string", "maxLength": 240 },
+        "paymentStatus": { "type": "string", "enum": ["awaiting_payment", "paid", "failed", "refunded"] },
+        "orderStatus": { "type": "string", "enum": ["Order Placed", "Payment Confirmed", "Personalization in Progress", "Manufacturing", "Quality Check", "Dispatched", "Delivered", "Cancelled"] },
+        "razorpayOrderId": { "type": "string", "maxLength": 120 },
+        "trackingId": { "type": "string", "maxLength": 120 },
+        "courierName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["orderNumber", "ownerId", "customerName", "mobile", "email", "address", "city", "state", "pinCode", "itemsSummary", "quantity", "totalInr", "paymentStatus", "orderStatus", "createdAt", "updatedAt"]
+    },
+    "Plan": {
+      "title": "Subscription Plan",
+      "description": "Configurable B2C and B2B subscription pricing tier",
+      "type": "object",
+      "properties": {
+        "audience": { "type": "string", "enum": ["patient", "doctor", "clinic", "hospital"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "priceInr": { "type": "integer" },
+        "billingLabel": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 240 },
+        "features": { "type": "array" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["audience", "name", "priceInr", "billingLabel", "description", "features", "active", "sortOrder", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "User Subscription",
+      "description": "Active or pending plan subscription owned by a user",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "maxLength": 80 },
+        "planName": { "type": "string", "maxLength": 80 },
+        "audience": { "type": "string", "enum": ["patient", "doctor", "clinic", "hospital"] },
+        "priceInr": { "type": "integer" },
+        "billingLabel": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "awaiting_payment", "cancelled"] },
+        "renewalDate": { "type": "string", "maxLength": 32 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "planId", "planName", "audience", "priceInr", "status", "renewalDate", "invoiceNumber", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Contact Enquiry",
+      "description": "Public contact, doctor, and hospital partnership requests",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "type": { "type": "string", "enum": ["general", "doctor_partner", "hospital_partner", "support"] },
+        "organization": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "resolved"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "email", "type", "message", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification record for a user",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 500 },
+        "channel": { "type": "string", "enum": ["in_app", "email", "sms", "whatsapp"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["ownerId", "title", "message", "channel", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Admin and critical workflow audit trail entry",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["actorUid", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": "UserAccount", "description": "Admin role grants keyed by UID" },
+    "/users/{userId}": { "schema": "UserAccount", "description": "User profiles with role and TapCare ID" },
+    "/patientProfiles/{userId}": { "schema": "PatientProfile", "description": "Private medical identity profiles" },
+    "/emergencyProfiles/{tapCareId}": { "schema": "EmergencyProfile", "description": "Opt-in public emergency view keyed by TapCare ID" },
+    "/medicalRecords/{recordId}": { "schema": "MedicalRecord", "description": "Patient uploaded report metadata and AI summaries" },
+    "/prescriptions/{prescriptionId}": { "schema": "Prescription", "description": "Prescriptions associated with patient UID" },
+    "/reminders/{reminderId}": { "schema": "Reminder", "description": "Medicine reminder entries" },
+    "/appointments/{appointmentId}": { "schema": "Appointment", "description": "Consultation bookings" },
+    "/familyProfiles/{familyId}": { "schema": "FamilyProfile", "description": "Patient dependent family member profiles" },
+    "/cardDesigns/{designId}": { "schema": "CardDesign", "description": "Saved 3D card customization designs" },
+    "/products/{productId}": { "schema": "Product", "description": "Smart NFC card catalog products" },
+    "/orders/{orderId}": { "schema": "Order", "description": "Card orders and shipment tracking" },
+    "/plans/{planId}": { "schema": "Plan", "description": "Subscription plans for patients, doctors, clinics, hospitals" },
+    "/subscriptions/{subId}": { "schema": "Subscription", "description": "Active and pending subscriptions" },
+    "/enquiries/{enquiryId}": { "schema": "Enquiry", "description": "Public contact and partnership requests" },
+    "/notifications/{notifId}": { "schema": "Notification", "description": "User notification feed" },
+    "/auditLogs/{logId}": { "schema": "AuditLog", "description": "Audit log entries" }
+  }
+}

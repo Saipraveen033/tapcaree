@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-tapcare-deep: #1746C8;
+  --color-tapcare-core: #2361F3;
+  --color-tapcare-signal: #3772FF;
+  --color-tapcare-sky: #6990ED;
+  --color-tapcare-navy: #08162E;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: #08162E;
+    background-color: #FFFFFF;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tapcare-blue-gradient {
+  background: linear-gradient(135deg, #08162E 0%, #1746C8 52%, #2361F3 100%);
+}
+
+.tapcare-card-surface {
+  background: linear-gradient(145deg, #1746C8 0%, #2361F3 55%, #3772FF 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

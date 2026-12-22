@@ -1,0 +1,604 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'chalamalasettisaipraveen07@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStrList(list, maxLen) {
+      return list is list && list.size() <= maxLen && (list.size() == 0 || (list[0] is string && list[0].size() <= 200));
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'tapCareId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'tapCareId', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.displayName, 1, 120)
+        && isStr(data.email, 3, 180)
+        && data.role in ['patient', 'doctor', 'hospital']
+        && isStr(data.tapCareId, 4, 32)
+        && data.tapCareId.matches('^TC-[A-Z0-9\\-]+$')
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPatientProfile(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'tapCareId', 'bloodGroup', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'tapCareId', 'dateOfBirth', 'bloodGroup', 'allergies', 'chronicConditions', 'emergencyNotes', 'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.fullName, 1, 120)
+        && isStr(data.tapCareId, 4, 32)
+        && data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown']
+        && isOptStr(data, 'dateOfBirth', 32)
+        && isOptStr(data, 'allergies', 500)
+        && isOptStr(data, 'chronicConditions', 500)
+        && isOptStr(data, 'emergencyNotes', 500)
+        && isOptStr(data, 'emergencyContactName', 120)
+        && isOptStr(data, 'emergencyContactPhone', 24)
+        && isOptStr(data, 'emergencyContactRelation', 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyProfile(data) {
+      return data.keys().hasAll(['ownerId', 'tapCareId', 'enabled', 'displayName', 'bloodGroup', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tapCareId', 'enabled', 'displayName', 'bloodGroup', 'emergencyContactName', 'emergencyContactPhone', 'criticalNote', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.tapCareId, 4, 32)
+        && data.enabled is bool
+        && isStr(data.displayName, 1, 120)
+        && data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown']
+        && isOptStr(data, 'emergencyContactName', 120)
+        && isOptStr(data, 'emergencyContactPhone', 24)
+        && isOptStr(data, 'criticalNote', 280)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicalRecord(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'recordDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'recordDate', 'notes', 'fileName', 'fileMime', 'fileSize', 'aiSummary', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.title, 1, 160)
+        && data.category in ['Lab Report', 'Imaging', 'Prescription', 'Discharge Summary', 'Vaccination', 'Other']
+        && isStr(data.recordDate, 4, 32)
+        && isOptStr(data, 'notes', 2000)
+        && isOptStr(data, 'fileName', 200)
+        && isOptStr(data, 'fileMime', 100)
+        && (!('fileSize' in data) || (data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 25000000))
+        && isOptStr(data, 'aiSummary', 4000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrescription(data) {
+      return data.keys().hasAll(['ownerId', 'doctorName', 'medication', 'dosage', 'frequency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'doctorName', 'medication', 'dosage', 'frequency', 'duration', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.doctorName, 1, 120)
+        && isStr(data.medication, 1, 160)
+        && isStr(data.dosage, 1, 80)
+        && isStr(data.frequency, 1, 80)
+        && isOptStr(data, 'duration', 80)
+        && isOptStr(data, 'notes', 600)
+        && data.status in ['active', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data) {
+      return data.keys().hasAll(['ownerId', 'medicineName', 'timeLabel', 'takenToday', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'medicineName', 'dosage', 'timeLabel', 'frequency', 'takenToday', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.medicineName, 1, 120)
+        && isOptStr(data, 'dosage', 80)
+        && isStr(data.timeLabel, 1, 40)
+        && isOptStr(data, 'frequency', 60)
+        && data.takenToday is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['ownerId', 'patientName', 'doctorName', 'department', 'date', 'timeSlot', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'patientName', 'doctorName', 'department', 'date', 'timeSlot', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.patientName, 1, 120)
+        && isStr(data.doctorName, 1, 120)
+        && isStr(data.department, 1, 100)
+        && isStr(data.date, 4, 32)
+        && isStr(data.timeSlot, 1, 32)
+        && isOptStr(data, 'reason', 300)
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyProfile(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'relation', 'bloodGroup', 'tapCareId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'relation', 'bloodGroup', 'tapCareId', 'emergencyPhone', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.fullName, 1, 120)
+        && isStr(data.relation, 1, 60)
+        && data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown']
+        && isStr(data.tapCareId, 4, 32)
+        && isOptStr(data, 'emergencyPhone', 24)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCardDesign(data) {
+      return data.keys().hasAll(['ownerId', 'templateId', 'cardTier', 'primaryColor', 'finish', 'patientName', 'tapCareId', 'bloodGroup', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'templateId', 'cardTier', 'primaryColor', 'accentColor', 'finish', 'patientName', 'tapCareId', 'bloodGroup', 'emergencyContact', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.templateId, 1, 60)
+        && data.cardTier in ['standard', 'plus', 'premium']
+        && isStr(data.primaryColor, 4, 20)
+        && isOptStr(data, 'accentColor', 20)
+        && data.finish in ['matte', 'satin', 'brushed-metal']
+        && isStr(data.patientName, 1, 80)
+        && isStr(data.tapCareId, 4, 32)
+        && isStr(data.bloodGroup, 1, 16)
+        && isOptStr(data, 'emergencyContact', 24)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['slug', 'name', 'priceInr', 'description', 'features', 'nfcEnabled', 'qrEnabled', 'material', 'dispatchEstimate', 'stock', 'active', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'priceInr', 'description', 'features', 'nfcEnabled', 'qrEnabled', 'material', 'dispatchEstimate', 'imageUrl', 'stock', 'active', 'sortOrder', 'updatedAt'])
+        && isStr(data.slug, 1, 40)
+        && isStr(data.name, 1, 80)
+        && data.priceInr is int && data.priceInr >= 1 && data.priceInr <= 100000
+        && isStr(data.description, 1, 500)
+        && isBoundedStrList(data.features, 12)
+        && data.nfcEnabled is bool
+        && data.qrEnabled is bool
+        && isStr(data.material, 1, 80)
+        && isStr(data.dispatchEstimate, 1, 80)
+        && isOptStr(data, 'imageUrl', 300)
+        && data.stock is int && data.stock >= 0 && data.stock <= 1000000
+        && data.active is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderNumber', 'ownerId', 'customerName', 'mobile', 'email', 'address', 'city', 'state', 'pinCode', 'itemsSummary', 'quantity', 'totalInr', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderNumber', 'ownerId', 'customerName', 'mobile', 'email', 'address', 'city', 'state', 'pinCode', 'itemsSummary', 'quantity', 'subtotalInr', 'discountCode', 'discountInr', 'totalInr', 'personalizationSummary', 'paymentStatus', 'orderStatus', 'razorpayOrderId', 'trackingId', 'courierName', 'createdAt', 'updatedAt'])
+        && isStr(data.orderNumber, 4, 32)
+        && isValidId(data.ownerId)
+        && isStr(data.customerName, 1, 120)
+        && isStr(data.mobile, 6, 20)
+        && isStr(data.email, 3, 180)
+        && isStr(data.address, 4, 300)
+        && isStr(data.city, 1, 80)
+        && isStr(data.state, 1, 80)
+        && isStr(data.pinCode, 4, 12)
+        && isStr(data.itemsSummary, 1, 400)
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 100
+        && (!('subtotalInr' in data) || (data.subtotalInr is int && data.subtotalInr >= 0))
+        && isOptStr(data, 'discountCode', 32)
+        && (!('discountInr' in data) || (data.discountInr is int && data.discountInr >= 0))
+        && data.totalInr is int && data.totalInr >= 0 && data.totalInr <= 5000000
+        && isOptStr(data, 'personalizationSummary', 240)
+        && data.paymentStatus in ['awaiting_payment', 'paid', 'failed', 'refunded']
+        && data.orderStatus in ['Order Placed', 'Payment Confirmed', 'Personalization in Progress', 'Manufacturing', 'Quality Check', 'Dispatched', 'Delivered', 'Cancelled']
+        && isOptStr(data, 'razorpayOrderId', 120)
+        && isOptStr(data, 'trackingId', 120)
+        && isOptStr(data, 'courierName', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll(['audience', 'name', 'priceInr', 'billingLabel', 'description', 'features', 'active', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['audience', 'name', 'priceInr', 'billingLabel', 'description', 'features', 'active', 'sortOrder', 'updatedAt'])
+        && data.audience in ['patient', 'doctor', 'clinic', 'hospital']
+        && isStr(data.name, 1, 80)
+        && data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 1000000
+        && isStr(data.billingLabel, 1, 40)
+        && isStr(data.description, 1, 240)
+        && isBoundedStrList(data.features, 12)
+        && data.active is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['ownerId', 'planId', 'planName', 'audience', 'priceInr', 'status', 'renewalDate', 'invoiceNumber', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'planId', 'planName', 'audience', 'priceInr', 'billingLabel', 'status', 'renewalDate', 'invoiceNumber', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.planId, 1, 80)
+        && isStr(data.planName, 1, 80)
+        && data.audience in ['patient', 'doctor', 'clinic', 'hospital']
+        && data.priceInr is int && data.priceInr >= 0
+        && isOptStr(data, 'billingLabel', 40)
+        && data.status in ['active', 'awaiting_payment', 'cancelled']
+        && isStr(data.renewalDate, 4, 32)
+        && isStr(data.invoiceNumber, 4, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'type', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'type', 'organization', 'message', 'status', 'createdAt'])
+        && isStr(data.name, 1, 120)
+        && isStr(data.email, 3, 180)
+        && isOptStr(data, 'phone', 24)
+        && data.type in ['general', 'doctor_partner', 'hospital_partner', 'support']
+        && isOptStr(data, 'organization', 140)
+        && isStr(data.message, 4, 1500)
+        && data.status in ['new', 'reviewed', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'message', 'channel', 'read', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'message', 'channel', 'read', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.title, 1, 140)
+        && isStr(data.message, 1, 500)
+        && data.channel in ['in_app', 'email', 'sms', 'whatsapp']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.actorUid)
+        && isStr(data.action, 1, 120)
+        && isStr(data.targetType, 1, 60)
+        && isStr(data.targetId, 1, 128)
+        && isStr(data.summary, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Connectivity Check ----------
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // ---------- Admins ----------
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // ---------- Users ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUser(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time) ||
+        (isVerified() && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().tapCareId == existing().tapCareId
+          && incoming().status == existing().status
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Patient Profiles (Private Medical Info) ----------
+    match /patientProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidPatientProfile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidPatientProfile(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().tapCareId == existing().tapCareId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'dateOfBirth', 'bloodGroup', 'allergies', 'chronicConditions', 'emergencyNotes', 'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ---------- Emergency Profiles (Minimal Opt-In QR/NFC View) ----------
+    match /emergencyProfiles/{tapCareId} {
+      allow get: if isValidId(tapCareId) && (existing().enabled == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(tapCareId) && isVerified()
+        && isValidEmergencyProfile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().tapCareId == tapCareId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tapCareId) && isValidEmergencyProfile(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().tapCareId == existing().tapCareId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'displayName', 'bloodGroup', 'emergencyContactName', 'emergencyContactPhone', 'criticalNote', 'updatedAt']))
+      );
+      allow delete: if isValidId(tapCareId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Medical Records ----------
+    match /medicalRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isVerified()
+        && isValidMedicalRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) && isValidMedicalRecord(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'recordDate', 'notes', 'aiSummary', 'updatedAt']))
+      );
+      allow delete: if isValidId(recordId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Prescriptions ----------
+    match /prescriptions/{prescriptionId} {
+      allow get: if isValidId(prescriptionId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(prescriptionId) && isVerified()
+        && isValidPrescription(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(prescriptionId) && isValidPrescription(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+      );
+      allow delete: if isValidId(prescriptionId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Medicine Reminders ----------
+    match /reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reminderId) && isVerified()
+        && isValidReminder(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reminderId) && isValidReminder(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['takenToday', 'timeLabel', 'dosage', 'frequency', 'updatedAt']))
+      );
+      allow delete: if isValidId(reminderId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Appointments ----------
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(appointmentId) && isVerified()
+        && isValidAppointment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'scheduled'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(appointmentId) && isValidAppointment(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'date', 'timeSlot', 'reason', 'updatedAt']))
+      );
+      allow delete: if isValidId(appointmentId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Family Profiles ----------
+    match /familyProfiles/{familyId} {
+      allow get: if isValidId(familyId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(familyId) && isVerified()
+        && isValidFamilyProfile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(familyId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Saved 3D Card Designs ----------
+    match /cardDesigns/{designId} {
+      allow get: if isValidId(designId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(designId) && isVerified()
+        && isValidCardDesign(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(designId) && isValidCardDesign(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['templateId', 'cardTier', 'primaryColor', 'accentColor', 'finish', 'patientName', 'tapCareId', 'bloodGroup', 'emergencyContact', 'updatedAt']))
+      );
+      allow delete: if isValidId(designId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Products (Public Read, Admin Write) ----------
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'name', 'priceInr', 'description', 'features', 'nfcEnabled', 'qrEnabled', 'material', 'dispatchEstimate', 'imageUrl', 'stock', 'active', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // ---------- Orders ----------
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) && isVerified()
+        && isValidOrder(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().paymentStatus == 'awaiting_payment'
+        && incoming().orderStatus == 'Order Placed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isValidOrder(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'orderStatus', 'trackingId', 'courierName', 'razorpayOrderId', 'updatedAt'])) ||
+        (isVerified() && isOwner(existing().ownerId)
+          && existing().orderStatus == 'Order Placed'
+          && incoming().orderStatus == 'Cancelled'
+          && incoming().paymentStatus == existing().paymentStatus
+          && incoming().ownerId == existing().ownerId
+          && incoming().totalInr == existing().totalInr
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'updatedAt']))
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // ---------- Plans (Public Read, Admin Write) ----------
+    match /plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create: if isValidId(planId) && isAdmin() && isValidPlan(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) && isAdmin() && isValidPlan(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['audience', 'name', 'priceInr', 'billingLabel', 'description', 'features', 'active', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    // ---------- Subscriptions ----------
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(subId) && isVerified()
+        && isValidSubscription(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status in ['awaiting_payment', 'active']
+        && ((incoming().priceInr == 0 && incoming().status == 'active') || (incoming().priceInr > 0 && incoming().status == 'awaiting_payment'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(subId) && isValidSubscription(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().status == 'cancelled'
+          && incoming().priceInr == existing().priceInr
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    // ---------- Public Enquiries (Create open, Read/Update Admin only) ----------
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(enquiryId) && isAdmin()
+        && isValidEnquiry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // ---------- Notifications ----------
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId) && isVerified()
+        && isValidNotification(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isValidNotification(incoming()) && (
+        isAdmin() ||
+        (isVerified() && isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+      );
+      allow delete: if isValidId(notifId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Audit Logs (Immutable, Admin Read) ----------
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isVerified()
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+  }
+}
