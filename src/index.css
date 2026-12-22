@@ -354,6 +354,36 @@
   animation: tcSoftPulse 2.8s ease-out infinite;
 }
 
+/* ---------- Hardware-Free 3D Smart Card Fallback ---------- */
+.tc-card3d-scene {
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.tc-card3d-body {
+  position: relative;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.tc-card3d-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.tc-card3d-back {
+  transform: rotateY(180deg) translateZ(3px);
+}
+
+.tc-card3d-front {
+  transform: translateZ(3px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

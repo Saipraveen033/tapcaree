@@ -88,27 +88,37 @@ export function SmartRing3D({
     const container = containerRef.current;
     if (!container) return;
 
-    const isSoftwareGl = (() => {
+    const glProbe = (() => {
       try {
         const probe = document.createElement('canvas');
-        const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-        if (!gl) return true;
+        const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+        if (!gl || gl.isContextLost()) {
+          return { available: false, isSoftwareGl: true };
+        }
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
+        const gpu = String(gl.getParameter(param) || '');
+        const isSoft = /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Disabled/i.test(gpu);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        return { available: true, isSoftwareGl: isSoft };
       } catch {
-        return true;
+        return { available: false, isSoftwareGl: true };
       }
     })();
+
+    if (!glProbe.available) {
+      setWebglUnavailable(true);
+      return;
+    }
+
+    const isSoftwareGl = glProbe.isSoftwareGl;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
       });
     } catch {
       setWebglUnavailable(true);

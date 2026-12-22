@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import QRCode from 'qrcode';
@@ -316,6 +316,384 @@ function drawCardBack(
   ctx.fillText('If found, please notify TapCare support to return this card to its owner.', 62, H - 36);
 }
 
+function CssSmartCard3D({
+  patientName,
+  tapCareId,
+  bloodGroup,
+  emergencyContact,
+  primaryColor,
+  accentColor,
+  finish,
+  tierLabel = 'Smart Card',
+  photoDataUrl = null,
+  viewSide = 'front',
+  zoom = 1,
+  autoFloat = true,
+  autoRotate = false,
+  heightClass = 'h-[420px]',
+}: Omit<SmartCard3DProps, 'transparentBg'>) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const sheenFrontRef = useRef<HTMLDivElement>(null);
+  const sheenBackRef = useRef<HTMLDivElement>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [draggingUi, setDraggingUi] = useState(false);
+
+  const safeId = (tapCareId || 'TC-DEMO-2026').replace(/[^A-Z0-9\-]/gi, '').toUpperCase();
+  const safeName = (patientName || 'Aarav Sharma').slice(0, 22);
+  const backBase = darkenHex(primaryColor, 0.25);
+
+  const animStateRef = useRef({
+    viewSide,
+    zoom,
+    autoFloat,
+    autoRotate,
+    dragRotX: 0,
+    dragRotY: 0,
+    spinAngle: -0.22,
+    currentRotY: viewSide === 'back' ? Math.PI : -0.18,
+    currentRotX: 0.08,
+    currentZoom: zoom,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  });
+
+  animStateRef.current.viewSide = viewSide;
+  animStateRef.current.zoom = zoom;
+  animStateRef.current.autoFloat = autoFloat;
+  animStateRef.current.autoRotate = autoRotate;
+
+  useEffect(() => {
+    let cancelled = false;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.life';
+    const emergencyUrl = `${origin}/?emergency=${encodeURIComponent(safeId)}`;
+
+    QRCode.toDataURL(
+      emergencyUrl,
+      {
+        width: 200,
+        margin: 0,
+        color: { dark: '#08162E', light: '#FFFFFF' },
+        errorCorrectionLevel: 'M',
+      },
+      (err, url) => {
+        if (!cancelled && !err && url) {
+          setQrDataUrl(url);
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [safeId]);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    let frameId = 0;
+    let disposed = false;
+    let lastTime = performance.now();
+    let elapsed = 0;
+
+    const tick = () => {
+      if (disposed) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const st = animStateRef.current;
+      elapsed += dt;
+
+      if (st.autoRotate && !st.dragging && !reducedMotion) {
+        st.spinAngle += dt * 0.62;
+      }
+
+      const sideTargetY = st.viewSide === 'back' ? Math.PI : 0;
+      const floatY = st.autoFloat && !reducedMotion ? Math.sin(elapsed * 1.45) * 9 : 0;
+      const floatRotX = st.autoFloat && !st.dragging && !reducedMotion ? Math.cos(elapsed * 0.65) * 0.075 : 0;
+
+      const targetY = st.autoRotate ? st.spinAngle + st.dragRotY : sideTargetY + st.dragRotY;
+      const targetX = st.dragRotX + floatRotX;
+      const targetZoom = Math.max(0.75, Math.min(1.5, st.zoom));
+
+      st.currentRotY = THREE.MathUtils.damp(st.currentRotY, targetY, 6, dt);
+      st.currentRotX = THREE.MathUtils.damp(st.currentRotX, targetX, 6, dt);
+      st.currentZoom = THREE.MathUtils.damp(st.currentZoom, targetZoom, 8, dt);
+
+      const degY = (st.currentRotY * 180) / Math.PI;
+      const degX = (st.currentRotX * 180) / Math.PI;
+
+      el.style.transform = `translate3d(0, ${floatY.toFixed(2)}px, 0) scale(${st.currentZoom.toFixed(4)}) rotateX(${degX.toFixed(2)}deg) rotateY(${degY.toFixed(2)}deg)`;
+
+      // Subtle angle-reactive metallic specular sweep
+      const sheenShift = 50 + Math.sin(st.currentRotY) * 42;
+      const sheenOpacity = finish === 'matte' ? 0.1 : finish === 'brushed-metal' ? 0.28 : 0.2;
+      if (sheenFrontRef.current) {
+        sheenFrontRef.current.style.background = `linear-gradient(115deg, transparent ${sheenShift - 26}%, rgba(255,255,255,${sheenOpacity}) ${sheenShift}%, transparent ${sheenShift + 26}%)`;
+      }
+      if (sheenBackRef.current) {
+        const backShift = 50 - Math.sin(st.currentRotY) * 42;
+        sheenBackRef.current.style.background = `linear-gradient(115deg, transparent ${backShift - 26}%, rgba(255,255,255,${sheenOpacity * 0.85}) ${backShift}%, transparent ${backShift + 26}%)`;
+      }
+
+      frameId = requestAnimationFrame(tick);
+    };
+
+    frameId = requestAnimationFrame(tick);
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+    };
+  }, [finish]);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    animStateRef.current.dragging = true;
+    animStateRef.current.lastX = e.clientX;
+    animStateRef.current.lastY = e.clientY;
+    setDraggingUi(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!animStateRef.current.dragging) return;
+    const dx = e.clientX - animStateRef.current.lastX;
+    const dy = e.clientY - animStateRef.current.lastY;
+    animStateRef.current.lastX = e.clientX;
+    animStateRef.current.lastY = e.clientY;
+    animStateRef.current.dragRotY += dx * 0.0085;
+    animStateRef.current.dragRotX = THREE.MathUtils.clamp(
+      animStateRef.current.dragRotX - dy * 0.006,
+      -0.55,
+      0.55,
+    );
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    animStateRef.current.dragging = false;
+    setDraggingUi(false);
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  };
+
+  const edgeColor = darkenHex(primaryColor, 0.34);
+
+  return (
+    <div
+      className={`tc-card3d-scene relative w-full ${heightClass} flex items-center justify-center p-4 sm:p-6 select-none touch-none ${
+        draggingUi ? 'cursor-grabbing' : 'cursor-grab'
+      }`}
+      aria-label="Interactive 3D TapCare smart medical card preview"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <div
+        ref={cardRef}
+        className="tc-card3d-body w-full max-w-[440px] aspect-[1.586/1]"
+      >
+        {/* Edge thickness layers for authentic 3D profile while rotating */}
+        {[-2, 0, 2].map((z) => (
+          <div
+            key={z}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-2xl pointer-events-none"
+            style={{
+              backgroundColor: edgeColor,
+              transform: `translateZ(${z}px)`,
+            }}
+          />
+        ))}
+
+        {/* Front Face */}
+        <div
+          className="tc-card3d-face tc-card3d-front p-5 sm:p-6 text-white flex flex-col justify-between border border-white/20"
+          style={{
+            background: `linear-gradient(135deg, ${darkenHex(primaryColor, 0.25)} 0%, ${primaryColor} 55%, ${accentColor} 100%)`,
+          }}
+        >
+          {/* Subtle brushed metal texture */}
+          {finish === 'brushed-metal' && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none opacity-45"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 3px)',
+              }}
+            />
+          )}
+
+          {/* Geometric rings + ECG pulse line */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 252"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            preserveAspectRatio="none"
+          >
+            <circle cx="368" cy="30" r="110" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2" />
+            <circle cx="368" cy="30" r="158" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="1.2" />
+            <path
+              d="M0 142 L96 142 L112 132 L128 160 L146 112 L162 156 L176 142 L288 142"
+              fill="none"
+              stroke="rgba(255,255,255,0.24)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          {/* Angle-reactive specular sheen */}
+          <div ref={sheenFrontRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" />
+
+          {/* Top row: Brand + NFC symbol */}
+          <div className="relative z-10 flex items-start justify-between">
+            <div>
+              <img
+                src={TAPCARE_LOGO_LIGHT}
+                alt="TapCare"
+                className="h-7 sm:h-8 w-auto object-contain"
+                draggable={false}
+              />
+              <p className="text-[9px] sm:text-[10px] tracking-[0.08em] uppercase text-white/80 mt-1.5 font-medium">
+                Smart Medical Card · {tierLabel}
+              </p>
+            </div>
+            <svg
+              aria-hidden="true"
+              width="26"
+              height="26"
+              viewBox="0 0 28 28"
+              fill="none"
+              className="text-white/90 shrink-0 mt-0.5"
+            >
+              <circle cx="7" cy="14" r="1.8" fill="currentColor" />
+              <path d="M11.5 9.8a6.2 6.2 0 0 1 0 8.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M15.8 6.8a10.2 10.2 0 0 1 0 14.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M20.2 3.8a14.4 14.4 0 0 1 0 20.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </div>
+
+          {/* Raised metallic NFC chip + optional profile photo */}
+          <div className="relative z-10 flex items-center justify-between my-auto">
+            <div
+              aria-hidden="true"
+              className="w-11 h-8 sm:w-12 sm:h-9 rounded-md border border-slate-300/70 flex items-center justify-center"
+              style={{
+                background: 'linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 48%, #e2e8f0 100%)',
+              }}
+            >
+              <div className="w-5 h-3.5 rounded-[3px] border border-slate-500/45 bg-slate-300/60" />
+            </div>
+            {photoDataUrl && (
+              <img
+                src={photoDataUrl}
+                alt={safeName}
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-white/85"
+                draggable={false}
+              />
+            )}
+          </div>
+
+          {/* Bottom row: Identity fields + real scannable QR */}
+          <div className="relative z-10 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[8px] sm:text-[9px] uppercase tracking-[0.08em] text-white/70">Patient Name</p>
+              <p className="font-display text-base sm:text-xl font-bold leading-tight truncate">{safeName}</p>
+              <div className="flex items-center gap-4 mt-1.5">
+                <div>
+                  <p className="text-[8px] uppercase tracking-[0.08em] text-white/65">TapCare ID</p>
+                  <p className="font-mono text-[11px] sm:text-xs font-semibold text-white">{safeId}</p>
+                </div>
+                <div>
+                  <p className="text-[8px] uppercase tracking-[0.08em] text-white/65">Blood</p>
+                  <p className="font-mono text-[11px] sm:text-xs font-bold text-white">{bloodGroup || 'O+'}</p>
+                </div>
+              </div>
+              <p className="font-mono text-[9px] sm:text-[10px] text-white/80 mt-1 truncate">
+                {emergencyContact || '+91 98765 43210'}
+              </p>
+            </div>
+            <div className="bg-white rounded-lg p-1.5 shrink-0">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`Emergency QR code for ${safeId}`}
+                  className="w-14 h-14 sm:w-[70px] sm:h-[70px] block"
+                  draggable={false}
+                />
+              ) : (
+                <div className="w-14 h-14 sm:w-[70px] sm:h-[70px] rounded bg-slate-100" />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Back Face */}
+        <div
+          className="tc-card3d-face tc-card3d-back text-white flex flex-col justify-between border border-white/20"
+          style={{
+            background: `linear-gradient(135deg, #08162E 0%, ${backBase} 60%, ${primaryColor} 100%)`,
+          }}
+        >
+          {/* Angle-reactive specular sheen */}
+          <div ref={sheenBackRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" />
+
+          {/* Top security strip */}
+          <div className="relative z-10 mt-4 sm:mt-5 px-5 sm:px-6 py-2 bg-white/10">
+            <p className="font-mono text-[9px] sm:text-[11px] font-semibold tracking-[0.06em] text-white/90 truncate">
+              SECURE NFC · ID {safeId}
+            </p>
+          </div>
+
+          {/* Center headline & emergency instructions */}
+          <div className="relative z-10 px-5 sm:px-6 my-auto">
+            <p className="font-display text-sm sm:text-lg font-bold tracking-[0.02em]">
+              YOUR HEALTH. ONE CARD.
+            </p>
+            <div className="mt-2 sm:mt-2.5 rounded-xl bg-white/10 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <p className="text-[8px] sm:text-[9px] font-bold tracking-[0.08em] text-[#8AB0FF] uppercase">
+                Emergency Access Instructions
+              </p>
+              <ul className="mt-1 space-y-0.5 text-[9px] sm:text-[10px] text-white/90 leading-snug">
+                <li>1. Tap on any NFC smartphone or scan the front QR.</li>
+                <li>2. Only opted-in emergency details are displayed.</li>
+                <li>3. Full medical records remain private and protected.</li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom brand & support */}
+          <div className="relative z-10 px-5 sm:px-6 pb-4 sm:pb-5 flex items-end justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={TAPCARE_LOGO_LIGHT}
+                  alt="TapCare"
+                  className="h-5 sm:h-6 w-auto object-contain"
+                  draggable={false}
+                />
+                <span className="text-[9px] sm:text-[10px] text-white/80">
+                  support@tapcare.life · 24×7 Assistance
+                </span>
+              </div>
+              <p className="text-[8px] sm:text-[9px] text-white/55 mt-1">
+                If found, please notify TapCare support to return this card to its owner.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SmartCard3D({
   patientName,
   tapCareId,
@@ -448,27 +826,38 @@ export function SmartCard3D({
     if (!container) return;
 
     // Detect software WebGL from renderer string
-    const isSoftwareGl = (() => {
+    const glProbe = (() => {
       try {
         const probeCanvas = document.createElement('canvas');
-        const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-        if (!gl) return true;
+        const gl = (probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl')) as WebGLRenderingContext | null;
+        if (!gl || gl.isContextLost()) {
+          return { available: false, isSoftwareGl: true };
+        }
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
+        const gpu = String(gl.getParameter(param) || '');
+        const isSoft = /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Disabled/i.test(gpu);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        return { available: true, isSoftwareGl: isSoft };
       } catch {
-        return true;
+        return { available: false, isSoftwareGl: true };
       }
     })();
+
+    // Switch to hardware-free 60fps CSS 3D rotating card when WebGL is missing or software-emulated
+    if (!glProbe.available || glProbe.isSoftwareGl) {
+      setWebglUnavailable(true);
+      return;
+    }
+
+    const isSoftwareGl = false;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         alpha: transparentBg,
-        powerPreference: 'high-performance',
+        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
       });
     } catch {
       setWebglUnavailable(true);
@@ -718,12 +1107,12 @@ export function SmartCard3D({
     function stepFrame(dt: number) {
       const st = stateRef.current;
       elapsed += dt;
-      if (st.autoRotate && !st.dragging && !isSoftwareGl) {
+      if (st.autoRotate && !st.dragging) {
         st.spinAngle += dt * 0.62;
       }
       const sideTargetY = st.viewSide === 'back' ? Math.PI : 0;
-      const floatY = st.autoFloat && !isSoftwareGl ? Math.sin(elapsed * 1.45) * 0.08 : 0;
-      const floatRotX = st.autoFloat && !st.dragging && !isSoftwareGl ? Math.cos(elapsed * 0.65) * 0.055 : 0;
+      const floatY = st.autoFloat ? Math.sin(elapsed * 1.45) * 0.08 : 0;
+      const floatRotX = st.autoFloat && !st.dragging ? Math.cos(elapsed * 0.65) * 0.055 : 0;
 
       const targetY = st.autoRotate ? st.spinAngle + st.dragRotY : sideTargetY + st.dragRotY;
       const targetX = st.dragRotX + floatRotX;
@@ -825,29 +1214,22 @@ export function SmartCard3D({
 
   if (webglUnavailable) {
     return (
-      <div className={`${heightClass} w-full flex items-center justify-center p-4`}>
-        <div
-          className="w-full max-w-[400px] aspect-[1.586/1] rounded-2xl p-6 text-white flex flex-col justify-between"
-          style={{
-            background: `linear-gradient(135deg, ${primaryColor}, ${accentColor})`,
-          }}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <img src={TAPCARE_LOGO_LIGHT} alt="TapCare" className="h-8 w-auto object-contain" />
-              <p className="text-[11px] text-white/80 mt-2">Smart Medical Card · {tierLabel}</p>
-            </div>
-            <span className="text-xs font-mono text-white/85">NFC · QR</span>
-          </div>
-          <div>
-            <p className="text-lg font-semibold">{patientName || 'Aarav Sharma'}</p>
-            <div className="flex items-center gap-4 text-xs font-mono text-white/85 mt-1">
-              <span>{tapCareId || 'TC-DEMO-2026'}</span>
-              <span>Blood: {bloodGroup || 'O+'}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CssSmartCard3D
+        patientName={patientName}
+        tapCareId={tapCareId}
+        bloodGroup={bloodGroup}
+        emergencyContact={emergencyContact}
+        primaryColor={primaryColor}
+        accentColor={accentColor}
+        finish={finish}
+        tierLabel={tierLabel}
+        photoDataUrl={photoDataUrl}
+        viewSide={viewSide}
+        zoom={zoom}
+        autoFloat={autoFloat}
+        autoRotate={autoRotate}
+        heightClass={heightClass}
+      />
     );
   }
 
