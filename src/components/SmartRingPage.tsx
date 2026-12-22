@@ -1,17 +1,62 @@
 import { useState } from 'react';
-import { ArrowRight, Bluetooth, Check, CircleDot, HeartPulse, Moon, ShieldAlert, Smartphone, Sparkles } from 'lucide-react';
-import { SMART_RING_IMAGE } from '../lib/constants';
+import {
+  ArrowRight,
+  Bluetooth,
+  Check,
+  CircleDot,
+  HeartPulse,
+  Moon,
+  ShieldAlert,
+  Smartphone,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { SMART_RING_IMAGE, SMART_RING_VIDEO } from '../lib/constants';
 import type { AppView } from '../lib/types';
+import { SmartRing3D } from './SmartRing3D';
 
 interface SmartRingPageProps {
   onNavigate: (view: AppView, sectionId?: string) => void;
 }
 
 const RING_COLORS = [
-  { id: 'midnight', name: 'Midnight Navy', ringCss: 'linear-gradient(135deg, #08162E 0%, #1746C8 60%, #0A1D42 100%)' },
-  { id: 'titanium', name: 'Brushed Titanium', ringCss: 'linear-gradient(135deg, #475569 0%, #CBD5E1 48%, #334155 100%)' },
-  { id: 'obsidian', name: 'Obsidian Slate', ringCss: 'linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #020617 100%)' },
-  { id: 'arctic', name: 'Signal Blue Trim', ringCss: 'linear-gradient(135deg, #1746C8 0%, #6990ED 52%, #08162E 100%)' },
+  {
+    id: 'midnight',
+    name: 'Midnight Navy',
+    outerColor: '#0E244F',
+    innerColor: '#060E1F',
+    metalness: 0.88,
+    roughness: 0.24,
+    ringCss: 'linear-gradient(135deg, #08162E 0%, #1746C8 60%, #0A1D42 100%)',
+  },
+  {
+    id: 'titanium',
+    name: 'Brushed Titanium',
+    outerColor: '#94A3B8',
+    innerColor: '#0F172A',
+    metalness: 0.94,
+    roughness: 0.28,
+    ringCss: 'linear-gradient(135deg, #475569 0%, #CBD5E1 48%, #334155 100%)',
+  },
+  {
+    id: 'obsidian',
+    name: 'Obsidian Slate',
+    outerColor: '#1E293B',
+    innerColor: '#090D16',
+    metalness: 0.86,
+    roughness: 0.2,
+    ringCss: 'linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #020617 100%)',
+  },
+  {
+    id: 'arctic',
+    name: 'Signal Blue Trim',
+    outerColor: '#1746C8',
+    innerColor: '#08162E',
+    metalness: 0.82,
+    roughness: 0.22,
+    ringCss: 'linear-gradient(135deg, #1746C8 0%, #6990ED 52%, #08162E 100%)',
+  },
 ];
 
 const RING_CAPABILITIES = [
@@ -26,92 +71,125 @@ const RING_CAPABILITIES = [
 
 export function SmartRingPage({ onNavigate }: SmartRingPageProps) {
   const [selectedColor, setSelectedColor] = useState(RING_COLORS[0]);
-  const [angle, setAngle] = useState<'front' | 'side' | '360'>('front');
-
-  const transformStyle =
-    angle === 'front'
-      ? 'rotateX(18deg) rotateY(0deg)'
-      : angle === 'side'
-        ? 'rotateX(14deg) rotateY(58deg)'
-        : 'rotateX(36deg) rotateY(-28deg)';
+  const [angle, setAngle] = useState<'front' | 'side' | '360'>('360');
+  const [muted, setMuted] = useState(true);
 
   return (
     <div className="bg-white text-[#08162E]">
-      {/* Hero */}
-      <section className="py-20 lg:py-24 bg-[#F4F7FC] border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#1746C8] font-semibold">
+      {/* Full-Bleed Background Video Hero */}
+      <section className="relative overflow-hidden bg-[#08162E] text-white min-h-[520px] lg:min-h-[600px] flex items-center">
+        {/* Background Video */}
+        <video
+          src={SMART_RING_VIDEO}
+          poster={SMART_RING_IMAGE}
+          autoPlay
+          loop
+          muted={muted}
+          playsInline
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+        />
+
+        {/* Directional dark navy-blue readability scrim */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(8,22,46,0.92) 0%, rgba(8,22,46,0.72) 48%, rgba(8,22,46,0.32) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+          style={{
+            background: 'linear-gradient(to top, rgba(8,22,46,0.85), rgba(8,22,46,0))',
+          }}
+        />
+
+        {/* Foreground Content */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 w-full">
+          <div className="max-w-2xl space-y-6">
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#6990ED] font-semibold">
               TapCare Wearables · Product Concept &amp; Platform Preview
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#08162E]">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06] text-white">
               TapCare Smart Health Ring
             </h1>
-            <p className="font-display text-xl font-semibold text-[#1746C8]">
+            <p className="font-display text-xl sm:text-2xl font-semibold text-[#6990ED]">
               Powerful Health Insights. In a Simple Ring.
             </p>
-            <p className="text-base text-slate-600 leading-relaxed max-w-xl">
+            <p className="text-base sm:text-lg text-blue-100/95 leading-relaxed max-w-xl">
               An ultra-minimalist titanium smart ring concept built for continuous comfort—capturing supported
               heart-rate, sleep, and activity readings that synchronize over Bluetooth to TapCare Care AI.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('landing', 'contact')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#1746C8] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#3772FF] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Join Waitlist <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('watch')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-slate-300 hover:border-[#2361F3] text-[#08162E] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Compare With Watch
               </button>
             </div>
-            <p className="text-xs text-slate-500">
-              Pricing: <strong>Coming Soon</strong> · Screen-free comfort with TapCare companion sync.
+            <p className="text-xs text-blue-200/85">
+              Pricing: <strong className="text-white">Coming Soon</strong> · Screen-free comfort with TapCare companion sync.
             </p>
           </div>
-
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl overflow-hidden border border-slate-200 bg-white shadow-[0_24px_56px_-24px_rgba(8,22,46,0.22)]">
-              <img
-                src={SMART_RING_IMAGE}
-                alt="TapCare Smart Health Ring product render"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover aspect-[4/3]"
-              />
-            </div>
-          </div>
         </div>
+
+        {/* Subtle Sound Toggle */}
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? 'Unmute background video' : 'Mute background video'}
+          className="absolute bottom-5 right-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#08162E]/75 hover:bg-[#08162E] text-white text-xs font-semibold border border-white/20 backdrop-blur-md cursor-pointer transition-colors"
+        >
+          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          {muted ? 'Unmute Video' : 'Sound On'}
+        </button>
       </section>
 
-      {/* Interactive Finish & Angle Preview */}
+      {/* Interactive 3D Smart Ring & Studio Preview */}
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 to-blue-50/60 p-10 flex flex-col items-center justify-center min-h-[360px]">
-              <div style={{ perspective: '900px' }}>
-                <div
-                  className="w-56 h-56 rounded-full p-7 shadow-[0_28px_50px_-14px_rgba(8,22,46,0.38)] transition-transform duration-500 ease-out flex items-center justify-center relative"
-                  style={{
-                    background: selectedColor.ringCss,
-                    transform: transformStyle,
-                  }}
-                >
-                  <div className="w-full h-full rounded-full bg-[#F4F7FC] shadow-inner flex items-center justify-center relative">
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#3772FF] shadow-[0_0_14px_4px_rgba(55,114,255,0.65)] absolute top-4" />
-                    <span className="font-mono text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-                      {angle} view
-                    </span>
-                  </div>
-                </div>
+          <div className="lg:col-span-6 space-y-4">
+            <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50/70 p-4 overflow-hidden">
+              <SmartRing3D
+                outerColor={selectedColor.outerColor}
+                innerColor={selectedColor.innerColor}
+                metalness={selectedColor.metalness}
+                roughness={selectedColor.roughness}
+                anglePreset={angle}
+                autoRotate={angle === '360'}
+                heightClass="h-[340px] sm:h-[400px]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-1 text-xs text-slate-500">
+                <span>Drag to rotate 360° · Inner optical PPG sensor array</span>
+                <span className="font-semibold text-[#08162E]">{selectedColor.name}</span>
               </div>
-              <p className="text-xs font-medium text-slate-600 mt-8">
-                Finish: <strong className="text-[#08162E]">{selectedColor.name}</strong>
-              </p>
+            </div>
+
+            {/* Real Ring Studio Render Reference */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-4">
+              <img
+                src={SMART_RING_IMAGE}
+                alt="TapCare Smart Health Ring studio hardware photography"
+                referrerPolicy="no-referrer"
+                className="w-28 h-20 object-cover rounded-xl shrink-0 border border-slate-200 bg-white"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#1746C8] uppercase tracking-wider">Studio Hardware View</p>
+                <p className="text-sm font-bold text-[#08162E] mt-0.5">Brushed Titanium &amp; Sapphire Sensors</p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Photorealistic reference showing recessed inner optical sensors alongside the live 3D model above.
+                </p>
+              </div>
             </div>
           </div>
 

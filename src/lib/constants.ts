@@ -8,6 +8,7 @@ export const HERO_IMAGE = '/src/assets/images/hero_tapcare_lifestyle_17979210582
 export const HOSPITAL_IMAGE = '/src/assets/images/hospital_ecosystem_scene_1797921059720.jpg';
 export const SMART_WATCH_IMAGE = '/src/assets/images/tapcare_smart_watch_1797927592753.jpg';
 export const SMART_RING_IMAGE = '/src/assets/images/tapcare_smart_ring_1797927527436.jpg';
+export const SMART_RING_VIDEO = '/assets/aistudio/Moon_Health_pindown.io_1797930934_11f5e47e.mp4';
 
 export const CARD_IMAGES: Record<string, string> = {
   standard: '/src/assets/images/card_standard_product_1797921059109.jpg',
