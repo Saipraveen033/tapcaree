@@ -1,19 +1,25 @@
+import heroLifestyleImg from '../assets/images/tapcare_lifestyle_clean_1797942863864.jpg';
+import hospitalSceneImg from '../assets/images/tapcare_hospital_clean_1797942865167.jpg';
+import smartWatchImg from '../assets/images/tapcare_smart_watch_1797927592753.jpg';
+import smartRingImg from '../assets/images/tapcare_smart_ring_1797927527436.jpg';
 import type { CardFinish, CardProduct, OrderStatus, SubscriptionPlan } from './types';
 
 export const ADMIN_EMAIL = 'chalamalasettisaipraveen07@gmail.com';
 export const TAPCARE_LOGO = '/assets/tapcare-logo-trimmed.png';
 export const TAPCARE_LOGO_LIGHT = '/assets/tapcare-logo-light.png';
 
-export const HERO_IMAGE = '/src/assets/images/hero_tapcare_lifestyle_1797921058274.jpg';
-export const HOSPITAL_IMAGE = '/src/assets/images/hospital_ecosystem_scene_1797921059720.jpg';
-export const SMART_WATCH_IMAGE = '/src/assets/images/tapcare_smart_watch_1797927592753.jpg';
-export const SMART_RING_IMAGE = '/src/assets/images/tapcare_smart_ring_1797927527436.jpg';
+export const HERO_IMAGE = heroLifestyleImg;
+export const HOSPITAL_IMAGE = hospitalSceneImg;
+export const SMART_WATCH_IMAGE = smartWatchImg;
+export const SMART_WATCH_VIDEO = '/assets/aistudio/watch_ad_video-clean_8df80800.mp4';
+export const SMART_RING_IMAGE = smartRingImg;
 export const SMART_RING_VIDEO = '/assets/aistudio/Moon_Health_pindown.io_1797930934_11f5e47e.mp4';
+export const INSURANCE_CLAIMS_VIDEO = '/assets/aistudio/Pinterest_pin_574771971204515760_667323ea.mp4';
 
 export const CARD_IMAGES: Record<string, string> = {
-  standard: '/src/assets/images/card_standard_product_1797921059109.jpg',
-  plus: '/src/assets/images/card_plus_product_1797921062448.jpg',
-  premium: '/src/assets/images/card_premium_product_1797921058889.jpg',
+  standard: '',
+  plus: '',
+  premium: '',
 };
 
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'] as const;

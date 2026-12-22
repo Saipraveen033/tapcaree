@@ -1,4 +1,5 @@
 import { ArrowRight, Building2, CheckCircle2, ClipboardCheck, FileCheck2, ReceiptText, ShieldCheck, Stethoscope, Wallet } from 'lucide-react';
+import { INSURANCE_CLAIMS_VIDEO } from '../lib/constants';
 
 const CASHLESS_STEPS = [
   {
@@ -113,16 +114,40 @@ const COMPARISON_ROWS = [
 
 export function InsuranceClaimsSection() {
   return (
-    <section id="insurance-claims" className="py-20 lg:py-24 bg-white border-t border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section
+      id="insurance-claims"
+      className="relative overflow-hidden py-20 lg:py-24 bg-[#08162E] border-t border-white/10"
+    >
+      {/* Full-bleed looping background video */}
+      <video
+        src={INSURANCE_CLAIMS_VIDEO}
+        autoPlay
+        loop
+        muted
+        playsInline
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+      />
+
+      {/* TapCare blue-navy readability scrim */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(135deg, rgba(8, 22, 46, 0.68) 0%, rgba(23, 70, 200, 0.45) 52%, rgba(8, 22, 46, 0.66) 100%)',
+        }}
+      />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div>
-            <p className="text-sm font-medium text-[#1746C8] mb-2">Insurance Claims Guide</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#08162E] tracking-tight">
+            <p className="text-sm font-medium text-[#BFD3FF] drop-shadow-sm mb-2">Insurance Claims Guide</p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-white drop-shadow-sm tracking-tight">
               Two Types of Insurance Claims
             </h2>
           </div>
-          <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+          <p className="text-sm text-white/90 drop-shadow-sm max-w-md leading-relaxed">
             Understand how cashless and reimbursement workflows operate so you can keep your medical identity and
             documents organized before care moments arrive.
           </p>
@@ -131,7 +156,7 @@ export function InsuranceClaimsSection() {
         {/* Two Premium Comparison Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
           {/* CARD 1: CASHLESS CLAIM */}
-          <article className="rounded-2xl overflow-hidden border border-[#1746C8]/25 bg-white shadow-[0_18px_40px_-20px_rgba(23,70,200,0.28)] flex flex-col">
+          <article className="tc-hover-card rounded-2xl overflow-hidden border border-white/30 bg-white/95 backdrop-blur-md shadow-[0_24px_48px_-20px_rgba(8,22,46,0.45)] flex flex-col">
             <div
               className="p-7 sm:p-8 text-white"
               style={{
@@ -160,7 +185,7 @@ export function InsuranceClaimsSection() {
                 {CASHLESS_STEPS.map((step, idx) => {
                   const Icon = step.Icon;
                   return (
-                    <li key={step.num} className="flex items-start gap-4">
+                    <li key={step.num} className="tc-step-row flex items-start gap-4">
                       <div className="relative flex flex-col items-center shrink-0">
                         <span className="w-8 h-8 rounded-lg bg-blue-50 border border-[#6990ED]/40 text-[#1746C8] font-mono text-xs font-semibold flex items-center justify-center">
                           {step.num}
@@ -191,7 +216,7 @@ export function InsuranceClaimsSection() {
           </article>
 
           {/* CARD 2: REIMBURSEMENT CLAIM */}
-          <article className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-[0_18px_40px_-24px_rgba(8,22,46,0.16)] flex flex-col">
+          <article className="tc-hover-card rounded-2xl overflow-hidden border border-white/30 bg-white/95 backdrop-blur-md shadow-[0_24px_48px_-20px_rgba(8,22,46,0.45)] flex flex-col">
             <div className="p-7 sm:p-8 bg-slate-50 border-b border-slate-200 border-t-4 border-t-[#3772FF]">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
@@ -215,7 +240,7 @@ export function InsuranceClaimsSection() {
                 {REIMBURSEMENT_STEPS.map((step, idx) => {
                   const Icon = step.Icon;
                   return (
-                    <li key={step.num} className="flex items-start gap-4">
+                    <li key={step.num} className="tc-step-row flex items-start gap-4">
                       <div className="relative flex flex-col items-center shrink-0">
                         <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-[#08162E] font-mono text-xs font-semibold flex items-center justify-center">
                           {step.num}
@@ -247,8 +272,8 @@ export function InsuranceClaimsSection() {
         </div>
 
         {/* Comparison Section Explaining the Differences */}
-        <div className="mt-14 bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
+        <div className="mt-14 bg-white/95 backdrop-blur-md border border-white/30 rounded-2xl overflow-hidden shadow-[0_24px_48px_-20px_rgba(8,22,46,0.45)]">
+          <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/90">
             <div>
               <h3 className="font-display text-xl font-bold text-[#08162E]">
                 Cashless vs. Reimbursement: Key Differences
@@ -271,7 +296,7 @@ export function InsuranceClaimsSection() {
               </thead>
               <tbody className="divide-y divide-slate-200/80 bg-white text-slate-700">
                 {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.factor} className="align-top">
+                  <tr key={row.factor} className="align-top transition-colors duration-200 hover:bg-blue-50/50">
                     <td className="px-6 py-4 font-semibold text-[#08162E]">{row.factor}</td>
                     <td className="px-6 py-4 leading-relaxed">{row.cashless}</td>
                     <td className="px-6 py-4 leading-relaxed">{row.reimbursement}</td>

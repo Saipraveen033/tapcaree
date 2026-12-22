@@ -108,49 +108,49 @@ export function LandingPage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
             <div className="lg:col-span-6 space-y-6">
-              <p className="text-sm font-medium text-[#1746C8]">
+              <p className="tc-hero-item text-sm font-medium text-[#1746C8]">
                 Connected Healthcare Ecosystem · Your Health. One Tap Away.
               </p>
 
               <h1
-                className="font-display font-extrabold text-[#08162E] tracking-tight leading-[1.06]"
+                className="tc-hero-item tc-delay-1 font-display font-extrabold text-[#08162E] tracking-tight leading-[1.06]"
                 style={{ fontSize: 'clamp(2.5rem, 4.8vw, 4.1rem)', textWrap: 'balance' }}
               >
-                Your Health. Connected in One Place.
+                Your Health. <span className="tc-gradient-text-flow">Connected in One Place.</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+              <p className="tc-hero-item tc-delay-2 text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
                 Meet the future of connected healthcare with TapCare. Manage your medical records, understand your
                 health with Care AI, monitor your wellness through smart wearables and stay connected to your
                 healthcare providers.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="tc-hero-item tc-delay-3 flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => onNavigate('store')}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-[#2361F3] hover:bg-[#1746C8] text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="tc-hover-btn group inline-flex items-center gap-2 px-5 py-3 bg-[#2361F3] hover:bg-[#1746C8] text-white text-sm font-semibold rounded-lg whitespace-nowrap cursor-pointer"
                 >
                   Explore TapCare
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('care-ai')}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-white border border-[#2361F3]/40 hover:border-[#2361F3] text-[#1746C8] text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="tc-hover-outline inline-flex items-center gap-2 px-5 py-3 bg-white border border-[#2361F3]/40 hover:border-[#2361F3] text-[#1746C8] text-sm font-semibold rounded-lg whitespace-nowrap cursor-pointer"
                 >
                   Discover Care AI
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('watch')}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-white border border-slate-300 hover:border-[#2361F3] hover:text-[#1746C8] text-[#08162E] text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="tc-hover-outline inline-flex items-center gap-2 px-5 py-3 bg-white border border-slate-300 hover:border-[#2361F3] hover:text-[#1746C8] text-[#08162E] text-sm font-semibold rounded-lg whitespace-nowrap cursor-pointer"
                 >
                   Explore Smart Wearables
                 </button>
               </div>
 
-              <div className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500 border-t border-slate-200 max-w-lg">
+              <div className="tc-hero-item tc-delay-4 pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500 border-t border-slate-200 max-w-lg">
                 <span>Care AI Assistant</span>
                 <span aria-hidden="true">·</span>
                 <span>Smart Watch &amp; Ring</span>
@@ -210,9 +210,9 @@ export function LandingPage({
               </p>
             </div>
             <div>
-              <p className="font-display text-base font-bold text-[#08162E]">4 Connected Portals</p>
+              <p className="font-display text-base font-bold text-[#08162E]">3 Connected Portals</p>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Dedicated Patient, Doctor, Hospital, and Admin experiences synced in real time.
+                Dedicated Patient, Doctor, and Hospital experiences synced in real time.
               </p>
             </div>
           </div>
@@ -226,12 +226,11 @@ export function LandingPage({
       <section id="about" className="py-20 lg:py-24 bg-slate-50 border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
-            <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 min-h-[320px]">
+            <div className="group tc-hover-card lg:col-span-6 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 min-h-[340px]">
               <img
                 src={HERO_IMAGE}
                 alt="TapCare smart NFC medical card in a modern healthcare setting"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="tc-hover-media w-full h-full object-cover object-top"
               />
             </div>
 
@@ -367,7 +366,7 @@ export function LandingPage({
               </button>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-7">
               <QrCode className="w-6 h-6 text-[#2361F3] mb-4" />
               <h3 className="font-display text-lg font-bold text-[#08162E] mb-2">Privacy-First QR &amp; NFC</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -376,7 +375,7 @@ export function LandingPage({
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-7">
               <Lock className="w-6 h-6 text-[#2361F3] mb-4" />
               <h3 className="font-display text-lg font-bold text-[#08162E] mb-2">Role-Based Access Control</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -385,7 +384,7 @@ export function LandingPage({
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-7">
               <FileText className="w-6 h-6 text-[#2361F3] mb-4" />
               <h3 className="font-display text-lg font-bold text-[#08162E] mb-2">Organized Document Vault</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -394,7 +393,7 @@ export function LandingPage({
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-7">
               <Smartphone className="w-6 h-6 text-[#2361F3] mb-4" />
               <h3 className="font-display text-lg font-bold text-[#08162E] mb-2">Medicine Reminders &amp; Family</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -496,12 +495,11 @@ export function LandingPage({
               </div>
             </div>
 
-            <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-slate-200 bg-white min-h-[320px]">
+            <div className="group tc-hover-card lg:col-span-6 rounded-2xl overflow-hidden border border-slate-200 bg-white min-h-[340px]">
               <img
                 src={HOSPITAL_IMAGE}
                 alt="Connected hospital and clinic healthcare ecosystem using TapCare"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="tc-hover-media w-full h-full object-cover object-center"
               />
             </div>
           </div>
@@ -542,7 +540,7 @@ export function LandingPage({
             {filteredPlans.map((plan) => (
               <div
                 key={plan.id}
-                className="border border-slate-200 rounded-2xl p-7 flex flex-col justify-between bg-white hover:border-[#6990ED] transition-colors"
+                className="tc-hover-card border border-slate-200 rounded-2xl p-7 flex flex-col justify-between bg-white"
               >
                 <div>
                   <p className="text-xs font-semibold text-[#1746C8] uppercase tracking-wider">{plan.audience}</p>
@@ -567,7 +565,7 @@ export function LandingPage({
                 <button
                   type="button"
                   onClick={() => onSelectPlan(plan)}
-                  className="mt-8 w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg transition-colors cursor-pointer"
+                  className="tc-hover-btn mt-8 w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg cursor-pointer"
                 >
                   {plan.priceInr === 0 ? 'Start Free' : 'Select Plan'}
                 </button>
@@ -623,10 +621,11 @@ export function LandingPage({
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
                 Reach out for co-branded smart medical cards, doctor onboarding, hospital deployments, or patient
-                support. Enquiries flow directly into the Admin Contact Queue.
+                support. Enquiries are routed directly to the TapCare partnerships and support team.
               </p>
               <div className="pt-4 border-t border-slate-200 space-y-2 text-sm text-slate-700">
-                <p><strong>Email:</strong> support@tapcare.in</p>
+                <p><strong>Website:</strong> tapcare.life</p>
+                <p><strong>Email:</strong> support@tapcare.life</p>
                 <p><strong>Security:</strong> Privacy-first opt-in QR/NFC architecture</p>
                 <div className="flex items-center gap-2 text-xs text-slate-500 pt-2">
                   <ShieldCheck className="w-4 h-4 text-[#1746C8]" />
@@ -715,7 +714,7 @@ export function LandingPage({
               <button
                 type="submit"
                 disabled={eqSending}
-                className="px-6 py-2.5 bg-[#2361F3] hover:bg-[#1746C8] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="tc-hover-btn px-6 py-2.5 bg-[#2361F3] hover:bg-[#1746C8] disabled:opacity-60 text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 {eqSending ? 'Sending...' : 'Send Enquiry'}
               </button>

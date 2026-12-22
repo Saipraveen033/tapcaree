@@ -125,9 +125,9 @@ export function SmartRingPage({ onNavigate }: SmartRingPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('landing', 'contact')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#3772FF] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="tc-hover-btn group inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#3772FF] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
-                Join Waitlist <ArrowRight className="w-4 h-4" />
+                Join Waitlist <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
               <button
                 type="button"

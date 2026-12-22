@@ -301,14 +301,14 @@ function drawCardBack(
     ctx.drawImage(logoImg, 62, H - 118, drawW, drawH);
     ctx.fillStyle = 'rgba(255,255,255,0.76)';
     ctx.font = '400 20px "DM Sans", system-ui, sans-serif';
-    ctx.fillText('support@tapcare.in  ·  24×7 Emergency Identity Assistance', 62 + drawW + 28, H - 76);
+    ctx.fillText('support@tapcare.life  ·  24×7 Emergency Identity Assistance', 62 + drawW + 28, H - 76);
   } else {
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 32px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText('TapCare', 62, H - 72);
     ctx.fillStyle = 'rgba(255,255,255,0.76)';
     ctx.font = '400 20px "DM Sans", system-ui, sans-serif';
-    ctx.fillText('support@tapcare.in  ·  24×7 Emergency Identity Assistance', 220, H - 74);
+    ctx.fillText('support@tapcare.life  ·  24×7 Emergency Identity Assistance', 220, H - 74);
   }
 
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -378,7 +378,7 @@ export function SmartCard3D({
     if (!frontCanvas || !backCanvas) return;
 
     const qrCanvas = document.createElement('canvas');
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.in';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.life';
     const safeId = (tapCareId || 'TC-DEMO-2026').replace(/[^A-Z0-9\-]/gi, '').toUpperCase();
     const emergencyUrl = `${origin}/?emergency=${encodeURIComponent(safeId)}`;
 
@@ -645,32 +645,6 @@ export function SmartCard3D({
     chipEtch.position.set(-1.12, 0.2, CARD_D / 2 + 0.023);
     cardGroup.add(chipEtch);
 
-    // 5. Soft radial contact shadow plane
-    const shadowCanvas = document.createElement('canvas');
-    shadowCanvas.width = 256;
-    shadowCanvas.height = 128;
-    const sCtx = shadowCanvas.getContext('2d');
-    if (sCtx) {
-      const rg = sCtx.createRadialGradient(128, 64, 12, 128, 64, 110);
-      rg.addColorStop(0, 'rgba(8, 22, 46, 0.34)');
-      rg.addColorStop(0.6, 'rgba(8, 22, 46, 0.12)');
-      rg.addColorStop(1, 'rgba(8, 22, 46, 0)');
-      sCtx.fillStyle = rg;
-      sCtx.fillRect(0, 0, 256, 128);
-    }
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-    const shadowGeo = new THREE.PlaneGeometry(4.2, 1.35);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.85,
-    });
-    const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -1.52;
-    scene.add(shadowPlane);
-
     materialsRef.current = { front: frontMat, back: backMat, body: bodyMat };
 
     // Handle pointer drag rotation
@@ -843,9 +817,6 @@ export function SmartCard3D({
       chipMat.dispose();
       chipEtchGeo.dispose();
       chipEtchMat.dispose();
-      shadowGeo.dispose();
-      shadowMat.dispose();
-      shadowTex.dispose();
       frontTex.dispose();
       backTex.dispose();
       renderer.dispose();
@@ -856,7 +827,7 @@ export function SmartCard3D({
     return (
       <div className={`${heightClass} w-full flex items-center justify-center p-4`}>
         <div
-          className="w-full max-w-[400px] aspect-[1.586/1] rounded-2xl p-6 text-white flex flex-col justify-between shadow-2xl"
+          className="w-full max-w-[400px] aspect-[1.586/1] rounded-2xl p-6 text-white flex flex-col justify-between"
           style={{
             background: `linear-gradient(135deg, ${primaryColor}, ${accentColor})`,
           }}

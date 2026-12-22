@@ -37,9 +37,340 @@
   background: linear-gradient(145deg, #1746C8 0%, #2361F3 55%, #3772FF 100%);
 }
 
+/* ---------- Smooth App-Wide Transitions (GPU-composited) ---------- */
+@keyframes tcPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tcRouteSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleX(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes tcBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tcModalEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tcDrawerEnter {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tcDropdownEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tcToastEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tc-page-enter {
+  animation: tcPageEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.tc-route-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #1746C8 0%, #2361F3 50%, #6990ED 100%);
+  animation: tcRouteSweep 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tc-backdrop-enter {
+  animation: tcBackdropEnter 220ms ease-out both;
+}
+
+.tc-modal-enter {
+  animation: tcModalEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-drawer-enter {
+  animation: tcDrawerEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-dropdown-enter {
+  animation: tcDropdownEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-toast-enter {
+  animation: tcToastEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth scroll-triggered section reveals */
+.tc-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tc-reveal.tc-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* ---------- Animated Hover & Ambient Motion System ---------- */
+@keyframes tcHeroStagger {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tcGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes tcBtnSheen {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+  }
+}
+
+@keyframes tcSoftPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(35, 97, 243, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(35, 97, 243, 0);
+  }
+}
+
+/* Staggered entrance for hero text / card grids */
+.tc-hero-item {
+  animation: tcHeroStagger 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tc-delay-1 { animation-delay: 70ms; }
+.tc-delay-2 { animation-delay: 140ms; }
+.tc-delay-3 { animation-delay: 220ms; }
+.tc-delay-4 { animation-delay: 300ms; }
+
+/* Animated flowing blue gradient text */
+.tc-gradient-text-flow {
+  background: linear-gradient(95deg, #1746C8 0%, #2361F3 35%, #6990ED 65%, #1746C8 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tcGradientFlow 6.5s ease-in-out infinite;
+}
+
+/* Tactile animated card hover: lift + crisp blue edge halo */
+.tc-hover-card {
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease;
+  will-change: transform;
+}
+
+.tc-hover-card:hover {
+  transform: translate3d(0, -5px, 0);
+  border-color: rgba(55, 114, 255, 0.55);
+  box-shadow: 0 20px 38px -18px rgba(23, 70, 200, 0.24), 0 6px 14px -8px rgba(8, 22, 46, 0.12);
+}
+
+/* Animated button sheen & tactile press */
+.tc-hover-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+.tc-hover-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+}
+
+.tc-hover-btn:hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 10px 22px -10px rgba(35, 97, 243, 0.55);
+}
+
+.tc-hover-btn:hover::after {
+  animation: tcBtnSheen 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tc-hover-btn:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+/* Subtle secondary button hover lift */
+.tc-hover-outline {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.tc-hover-outline:hover {
+  transform: translate3d(0, -1.5px, 0);
+}
+
+.tc-hover-outline:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+/* Animated sliding nav link underline */
+.tc-nav-link {
+  position: relative;
+  transition: color 200ms ease;
+}
+
+.tc-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #1746C8, #3772FF);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tc-nav-link:hover::after,
+.tc-nav-link.tc-nav-active::after {
+  transform: scaleX(1);
+}
+
+/* Subtle step row hover glide */
+.tc-step-row {
+  border-radius: 10px;
+  padding: 6px 8px;
+  margin-left: -8px;
+  margin-right: -8px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+
+.tc-step-row:hover {
+  transform: translate3d(4px, 0, 0);
+  background-color: rgba(35, 97, 243, 0.05);
+}
+
+/* Gentle hover zoom for card images */
+.tc-hover-media {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .tc-hover-media {
+  transform: scale(1.045);
+}
+
+/* Ambient subtle pulse ring */
+.tc-pulse-ring {
+  animation: tcSoftPulse 2.8s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .tc-reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .tc-hover-card:hover,
+  .tc-hover-btn:hover,
+  .tc-hover-outline:hover,
+  .tc-step-row:hover {
+    transform: none;
+  }
+  .tc-gradient-text-flow {
+    animation: none;
+    background-position: 0% 50%;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -47,7 +47,7 @@ export function ExampleSmartCard({
 
   useEffect(() => {
     let active = true;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.in';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.life';
     const emergencyUrl = `${origin}/?emergency=${encodeURIComponent(tapCareId)}`;
     QRCode.toDataURL(
       emergencyUrl,
@@ -316,7 +316,7 @@ export function ExampleSmartCard({
                 alt="TapCare"
                 className={`${compact ? 'h-4' : 'h-4.5'} w-auto object-contain`}
               />
-              <span className="text-[8px] text-white/70 truncate">support@tapcare.in</span>
+              <span className="text-[8px] text-white/70 truncate">support@tapcare.life</span>
             </div>
           </div>
         </div>

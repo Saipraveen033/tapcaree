@@ -93,7 +93,7 @@ export function CardStoreSection({
             return (
               <article
                 key={product.id}
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col hover:border-[#6990ED] transition-colors"
+                className="tc-hover-card group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col"
               >
                 <div className={`${example.backdropClass} px-5 pt-7 pb-6 sm:px-6 border-b border-slate-100`}>
                   <ExampleSmartCard

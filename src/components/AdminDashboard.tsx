@@ -13,6 +13,7 @@ import {
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Database,
+  ExternalLink,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -47,6 +48,7 @@ interface AdminDashboardProps {
   plans: SubscriptionPlan[];
   onRefreshCatalog: () => Promise<void>;
   onSignOut: () => void;
+  onExitToSite?: () => void;
 }
 
 type AdminTab = 'overview' | 'products' | 'orders' | 'plans' | 'users' | 'enquiries';
@@ -57,6 +59,7 @@ export function AdminDashboard({
   plans,
   onRefreshCatalog,
   onSignOut,
+  onExitToSite,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [orders, setOrders] = useState<CardOrder[]>([]);
@@ -227,22 +230,22 @@ export function AdminDashboard({
   });
 
   const tabs: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'products', label: 'Products', icon: Package },
-    { id: 'orders', label: 'Orders', icon: ShoppingCart },
-    { id: 'plans', label: 'Plans', icon: Tag },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'enquiries', label: 'Enquiries', icon: Mail },
+    { id: 'overview', label: 'CRM Overview', icon: LayoutDashboard },
+    { id: 'enquiries', label: 'Leads & Enquiries', icon: Mail },
+    { id: 'orders', label: 'Orders & Tracking', icon: ShoppingCart },
+    { id: 'users', label: 'Customers', icon: Users },
+    { id: 'products', label: 'Card Products', icon: Package },
+    { id: 'plans', label: 'Plans & Pricing', icon: Tag },
   ];
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 flex flex-col lg:flex-row">
-      <aside className="w-full lg:w-64 bg-[#08162E] text-white p-4 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+      <aside className="w-full lg:w-64 bg-[#08162E] text-white p-4 flex flex-col shrink-0">
         <div className="px-3 pb-4 mb-3 border-b border-slate-800">
-          <img src={TAPCARE_LOGO_LIGHT} alt="TapCare" className="h-9 w-auto object-contain mb-3" />
+          <img src={TAPCARE_LOGO_LIGHT} alt="TapCare CRM" className="h-9 w-auto object-contain mb-3" />
           <div className="flex items-center gap-2 text-xs text-[#6990ED]">
             <ShieldCheck className="w-4 h-4" />
-            <span>Admin Console</span>
+            <span>TapCare CRM</span>
           </div>
           <p className="font-display text-base font-bold mt-1 truncate">{userAccount.displayName}</p>
           <p className="text-[11px] text-slate-400 truncate">{userAccount.email}</p>
@@ -278,10 +281,21 @@ export function AdminDashboard({
           {seeding ? 'Seeding...' : 'Seed Default Catalog'}
         </button>
 
+        {onExitToSite && (
+          <button
+            type="button"
+            onClick={onExitToSite}
+            className="mt-2 flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            Open Public Site
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onSignOut}
-          className="mt-2 flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:text-white rounded-lg cursor-pointer"
+          className="mt-1 flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:text-white rounded-lg cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           Sign Out

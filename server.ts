@@ -402,12 +402,96 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
   }
 });
 
-// ---------- Notifications Dispatch Architecture (Email / SMS / WhatsApp) ----------
+// ---------- Notifications Dispatch Architecture (Email / SMS / WhatsApp / FCM Webhook) ----------
+const NOTIFICATION_CATEGORIES = [
+  'care_ai',
+  'medicine_reminder',
+  'doctor_portal',
+  'doctor_appointment',
+  'appointment',
+  'smartwatch_notification',
+  'emergency_alert',
+  'patient_health_update',
+  'general',
+] as const;
+
 const dispatchNotifSchema = z.object({
-  channel: z.enum(['email', 'sms', 'whatsapp']),
-  recipient: z.string().min(3).max(180),
-  subject: z.string().min(1).max(140),
+  channel: z.enum(['email', 'sms', 'whatsapp', 'push']).optional().default('push'),
+  category: z.enum(NOTIFICATION_CATEGORIES).optional().default('general'),
+  type: z.enum(NOTIFICATION_CATEGORIES).optional(),
+  recipient: z.string().min(1).max(180).optional(),
+  userId: z.string().min(1).max(180).optional(),
+  subject: z.string().min(1).max(140).optional(),
+  title: z.string().min(1).max(140).optional(),
   message: z.string().min(1).max(800),
+});
+
+const notificationWebhookSchema = z.object({
+  channel: z.enum(['email', 'sms', 'whatsapp', 'push']).optional().default('push'),
+  category: z.enum(NOTIFICATION_CATEGORIES).optional().default('general'),
+  type: z.enum(NOTIFICATION_CATEGORIES).optional(),
+  from: z.string().max(180).optional(),
+  recipient: z.string().min(1).max(180).optional(),
+  userId: z.string().min(1).max(180).optional(),
+  subject: z.string().min(1).max(140).optional(),
+  title: z.string().min(1).max(140).optional(),
+  message: z.string().min(1).max(800).optional(),
+  tapCareId: z.string().max(64).optional(),
+  timestamp: z.string().max(64).optional(),
+});
+
+function hasValidWebhookSecret(req: Request): boolean {
+  const configuredSecret = process.env.NOTIFICATION_WEBHOOK_SECRET || '';
+  if (!configuredSecret) return true;
+  const providedHeader = req.headers['x-tapcare-webhook-secret'];
+  const provided = Array.isArray(providedHeader) ? providedHeader[0] : providedHeader;
+  if (!provided || typeof provided !== 'string') return false;
+  const a = Buffer.from(configuredSecret);
+  const b = Buffer.from(provided);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.post('/api/notifications/webhook', (req: Request, res: Response) => {
+  if (!hasValidWebhookSecret(req)) {
+    res.status(401).json({ success: false, error: 'Unauthorized webhook request.' });
+    return;
+  }
+
+  const parsed = notificationWebhookSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid notification webhook payload.',
+      details: parsed.error.flatten(),
+    });
+    return;
+  }
+
+  const resolvedType = parsed.data.type || parsed.data.category;
+  const resolvedTitle = parsed.data.title || parsed.data.subject || '';
+  const resolvedUserId = parsed.data.userId || parsed.data.recipient || '';
+  const eventId = `ntf_${crypto.randomBytes(6).toString('hex')}`;
+  const receivedAt = new Date().toISOString();
+
+  console.log('TapCare Notification:', {
+    eventId,
+    type: resolvedType,
+    channel: parsed.data.channel,
+    hasTitle: Boolean(resolvedTitle),
+    hasUserId: Boolean(resolvedUserId),
+    receivedAt,
+  });
+
+  res.status(200).json({
+    success: true,
+    eventId,
+    type: resolvedType,
+    category: resolvedType,
+    channel: parsed.data.channel,
+    receivedAt,
+    message: 'Notification received successfully',
+  });
 });
 
 app.post('/api/notifications/dispatch', async (req: Request, res: Response) => {
@@ -417,24 +501,42 @@ app.post('/api/notifications/dispatch', async (req: Request, res: Response) => {
     return;
   }
 
+  const resolvedType = parsed.data.type || parsed.data.category;
+  const resolvedTitle = parsed.data.title || parsed.data.subject || 'TapCare Notification';
+  const resolvedUserId = parsed.data.userId || parsed.data.recipient || '';
+
   const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL;
   if (!webhookUrl || !isSafeExternalUrl(webhookUrl)) {
     res.json({
       dispatched: false,
       mode: 'queued_in_app',
+      type: resolvedType,
+      category: resolvedType,
       message:
-        'External Email/SMS/WhatsApp webhook (NOTIFICATION_WEBHOOK_URL) is not configured. Notification saved to your in-app feed.',
+        'External notification webhook (NOTIFICATION_WEBHOOK_URL) is not configured. Notification saved to your in-app feed.',
     });
     return;
   }
 
   try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (process.env.NOTIFICATION_WEBHOOK_SECRET) {
+      headers['x-tapcare-webhook-secret'] = process.env.NOTIFICATION_WEBHOOK_SECRET;
+    }
+
     const outRes = await fetch(webhookUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
-        from: process.env.NOTIFICATION_FROM_EMAIL || 'noreply@tapcare.in',
-        ...parsed.data,
+        from: process.env.NOTIFICATION_FROM_EMAIL || 'noreply@tapcare.life',
+        channel: parsed.data.channel,
+        category: resolvedType,
+        type: resolvedType,
+        title: resolvedTitle,
+        subject: resolvedTitle,
+        userId: resolvedUserId,
+        recipient: resolvedUserId,
+        message: parsed.data.message,
         timestamp: new Date().toISOString(),
       }),
     });
@@ -444,7 +546,13 @@ app.post('/api/notifications/dispatch', async (req: Request, res: Response) => {
       return;
     }
 
-    res.json({ dispatched: true, channel: parsed.data.channel, timestamp: new Date().toISOString() });
+    res.json({
+      dispatched: true,
+      channel: parsed.data.channel,
+      type: resolvedType,
+      category: resolvedType,
+      timestamp: new Date().toISOString(),
+    });
   } catch (err) {
     console.error('Notification dispatch error:', err);
     res.status(502).json({ dispatched: false, error: 'Failed to reach notification webhook.' });

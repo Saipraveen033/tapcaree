@@ -109,7 +109,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
+            <div className="tc-hover-card rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
               <div>
                 <div className="w-11 h-11 rounded-xl bg-[#2361F3] text-white flex items-center justify-center mb-5">
                   <Sparkles className="w-5 h-5" />
@@ -130,7 +130,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
               </button>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
+            <div className="tc-hover-card rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
               <div>
                 <div className="w-11 h-11 rounded-xl bg-[#08162E] text-white flex items-center justify-center mb-5">
                   <Watch className="w-5 h-5" />
@@ -152,7 +152,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
+            <div className="tc-hover-card rounded-2xl border border-slate-200 bg-slate-50/70 p-7 flex flex-col justify-between">
               <div>
                 <div className="w-11 h-11 rounded-xl bg-[#1746C8] text-white flex items-center justify-center mb-5">
                   <ShieldCheck className="w-5 h-5" />
@@ -272,7 +272,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
 
             {/* Center TapCare Hub */}
             <div
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 px-5 py-4 rounded-2xl text-white text-center shadow-[0_18px_40px_-12px_rgba(23,70,200,0.55)] border border-white/25"
+              className="tc-pulse-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 px-5 py-4 rounded-2xl text-white text-center shadow-[0_18px_40px_-12px_rgba(23,70,200,0.55)] border border-white/25"
               style={{ background: 'linear-gradient(135deg, #08162E 0%, #1746C8 58%, #2361F3 100%)' }}
             >
               <img src={TAPCARE_LOGO_LIGHT} alt="TapCare Platform" className="h-6 sm:h-7 w-auto mx-auto object-contain" />
@@ -334,8 +334,10 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-              <img src={SMART_WATCH_IMAGE} alt="TapCare Smart Health Watch" className="aspect-[4/3] w-full object-cover bg-slate-100" />
+            <div className="tc-hover-card group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="overflow-hidden">
+                <img src={SMART_WATCH_IMAGE} alt="TapCare Smart Health Watch" className="tc-hover-media aspect-[4/3] w-full object-cover bg-slate-100" />
+              </div>
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-[#1746C8] text-xs font-semibold mb-1">
@@ -353,8 +355,10 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-              <img src={SMART_RING_IMAGE} alt="TapCare Smart Health Ring" className="aspect-[4/3] w-full object-cover bg-slate-100" />
+            <div className="tc-hover-card group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="overflow-hidden">
+                <img src={SMART_RING_IMAGE} alt="TapCare Smart Health Ring" className="tc-hover-media aspect-[4/3] w-full object-cover bg-slate-100" />
+              </div>
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-[#1746C8] text-xs font-semibold mb-1">
@@ -372,7 +376,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
               <div>
                 <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#1746C8] flex items-center justify-center mb-4">
                   <CreditCard className="w-6 h-6" />
@@ -391,7 +395,7 @@ export function EcosystemHubSection({ onNavigate }: EcosystemHubSectionProps) {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
+            <div className="tc-hover-card bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
               <div>
                 <div className="w-12 h-12 rounded-xl bg-[#08162E] text-white flex items-center justify-center mb-4">
                   <Sparkles className="w-6 h-6" />

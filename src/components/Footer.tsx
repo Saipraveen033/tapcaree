@@ -28,13 +28,18 @@ export function Footer({ onNavigate }: FooterProps) {
               secure digital health records, and role-based clinical portals built for modern Indian healthcare.
             </p>
             <p className="text-xs text-slate-400 mt-5">
-              support@tapcare.in · Privacy-first emergency access · AI summaries are informational only.
+              tapcare.life · support@tapcare.life · Privacy-first emergency access · AI summaries are informational only.
             </p>
           </div>
 
           <div>
             <h3 className="text-sm font-semibold text-white mb-4">Ecosystem</h3>
             <ul className="space-y-2.5 text-sm text-slate-300">
+              <li>
+                <button type="button" onClick={() => onNavigate('landing')} className="hover:text-white cursor-pointer">
+                  Home
+                </button>
+              </li>
               <li>
                 <button type="button" onClick={() => onNavigate('care-ai')} className="hover:text-white cursor-pointer">
                   Care AI Assistant

@@ -6,7 +6,6 @@ import type { AppView, UserAccount } from '../lib/types';
 interface HeaderProps {
   currentView: AppView;
   userAccount: UserAccount | null;
-  isAdmin: boolean;
   cartCount: number;
   onNavigate: (view: AppView, sectionId?: string) => void;
   onOpenAuth: () => void;
@@ -16,7 +15,6 @@ interface HeaderProps {
 export function Header({
   currentView,
   userAccount,
-  isAdmin,
   cartCount,
   onNavigate,
   onOpenAuth,
@@ -25,6 +23,7 @@ export function Header({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks: { label: string; view: AppView; sectionId?: string }[] = [
+    { label: 'Home', view: 'landing' },
     { label: 'Care AI', view: 'care-ai' },
     { label: 'Smart Watch', view: 'watch' },
     { label: 'Smart Ring', view: 'ring' },
@@ -38,9 +37,8 @@ export function Header({
     onNavigate(view, sectionId);
   };
 
-  const dashboardView: AppView = isAdmin
-    ? 'admin'
-    : userAccount?.role === 'doctor'
+  const dashboardView: AppView =
+    userAccount?.role === 'doctor'
       ? 'doctor'
       : userAccount?.role === 'hospital'
         ? 'hospital'
@@ -64,7 +62,7 @@ export function Header({
         </button>
 
         {/* Zone 2: Clean single-line text nav links */}
-        <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600" aria-label="Main navigation">
+        <nav className="hidden lg:flex items-center gap-5 xl:gap-7 text-sm font-medium text-slate-600" aria-label="Main navigation">
           {navLinks.map((item) => {
             const active = !item.sectionId && currentView === item.view;
             return (
@@ -72,29 +70,14 @@ export function Header({
                 key={item.label}
                 type="button"
                 onClick={() => handleLink(item.view, item.sectionId)}
-                className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                  active
-                    ? 'text-[#1746C8] border-[#2361F3]'
-                    : 'border-transparent hover:text-[#08162E] hover:border-slate-300'
+                className={`tc-nav-link whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                  active ? 'tc-nav-active text-[#1746C8]' : 'hover:text-[#08162E]'
                 }`}
               >
                 {item.label}
               </button>
             );
           })}
-          {userAccount && (
-            <button
-              type="button"
-              onClick={() => handleLink(dashboardView)}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                currentView === dashboardView
-                  ? 'text-[#1746C8] border-[#2361F3]'
-                  : 'border-transparent hover:text-[#08162E] hover:border-slate-300'
-              }`}
-            >
-              Dashboard
-            </button>
-          )}
         </nav>
 
         {/* Zone 3: Actions */}
@@ -117,23 +100,23 @@ export function Header({
             <button
               type="button"
               onClick={() => handleLink(dashboardView)}
-              className="hidden sm:inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="tc-hover-btn hidden sm:inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {isAdmin ? 'Admin Console' : 'My Portal'}
+              My Portal
             </button>
           ) : (
             <div className="hidden sm:flex items-center gap-3">
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="text-sm font-medium text-slate-700 hover:text-[#1746C8] px-3 py-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="tc-nav-link text-sm font-medium text-slate-700 hover:text-[#1746C8] px-3 py-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Login
               </button>
               <button
                 type="button"
                 onClick={() => handleLink('store')}
-                className="px-4 py-2 text-sm font-medium text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="tc-hover-btn px-4 py-2 text-sm font-medium text-white bg-[#2361F3] hover:bg-[#1746C8] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Get Your Card
               </button>
@@ -152,7 +135,7 @@ export function Header({
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
+        <div className="tc-dropdown-enter lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
           {navLinks.map((item) => (
             <button
               key={item.label}
@@ -177,7 +160,7 @@ export function Header({
                 onClick={() => handleLink(dashboardView)}
                 className="w-full py-2.5 text-sm font-medium text-white bg-[#2361F3] rounded-lg cursor-pointer"
               >
-                {isAdmin ? 'Open Admin Console' : 'Open Dashboard'}
+                Open My Portal
               </button>
             ) : (
               <>

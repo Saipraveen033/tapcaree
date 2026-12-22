@@ -11,9 +11,11 @@ import {
   Moon,
   ShieldAlert,
   Sparkles,
+  Volume2,
+  VolumeX,
   Waves,
 } from 'lucide-react';
-import { SMART_WATCH_IMAGE, TAPCARE_LOGO_LIGHT } from '../lib/constants';
+import { SMART_WATCH_IMAGE, SMART_WATCH_VIDEO, TAPCARE_LOGO_LIGHT } from '../lib/constants';
 import type { AppView } from '../lib/types';
 
 interface SmartWatchPageProps {
@@ -46,59 +48,90 @@ export function SmartWatchPage({ onNavigate }: SmartWatchPageProps) {
   const [activeScreen, setActiveScreen] = useState<WatchScreenId>('medicine');
   const [medAction, setMedAction] = useState<'waiting' | 'taken' | 'snoozed' | 'skipped'>('waiting');
   const [sosState, setSosState] = useState<'idle' | 'confirm' | 'sent'>('idle');
+  const [muted, setMuted] = useState(true);
 
   return (
     <div className="bg-white text-[#08162E]">
-      {/* Hero */}
-      <section className="py-20 lg:py-24 bg-[#F4F7FC] border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#1746C8] font-semibold">
+      {/* Full-Bleed Background Video Hero */}
+      <section className="relative overflow-hidden bg-[#08162E] text-white min-h-[540px] lg:min-h-[620px] flex items-center">
+        {/* Background Video */}
+        <video
+          src={SMART_WATCH_VIDEO}
+          poster={SMART_WATCH_IMAGE}
+          autoPlay
+          loop
+          muted={muted}
+          playsInline
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+        />
+
+        {/* Directional dark navy-blue readability scrim */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(8,22,46,0.92) 0%, rgba(8,22,46,0.7) 46%, rgba(8,22,46,0.22) 100%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+          style={{
+            background: 'linear-gradient(to top, rgba(8,22,46,0.88), rgba(8,22,46,0))',
+          }}
+        />
+
+        {/* Foreground Content */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 w-full">
+          <div className="max-w-2xl space-y-6">
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#6990ED] font-semibold">
               TapCare Wearables · Product Concept &amp; Platform Preview
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#08162E]">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06] text-white">
               TapCare Smart Health Watch
             </h1>
-            <p className="font-display text-xl font-semibold text-[#1746C8]">
+            <p className="font-display text-xl sm:text-2xl font-semibold text-[#6990ED]">
               Your Health. On Your Wrist.
             </p>
-            <p className="text-base text-slate-600 leading-relaxed max-w-xl">
+            <p className="text-base sm:text-lg text-blue-100/95 leading-relaxed max-w-xl">
               Designed to deliver gentle vibration medicine reminders from verified prescriptions, organize daily
               wellness readings, surface Care AI notifications, and support manual Emergency SOS coordination.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('landing', 'contact')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#1746C8] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="tc-hover-btn group inline-flex items-center gap-2 px-6 py-3 bg-[#2361F3] hover:bg-[#3772FF] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
-                Register Launch Interest <ArrowRight className="w-4 h-4" />
+                Register Launch Interest <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('care-ai')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-slate-300 hover:border-[#2361F3] text-[#08162E] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Explore Care AI Sync
               </button>
             </div>
-            <p className="text-xs text-slate-500">
-              Pricing: <strong>Coming Soon</strong> · Simulated screen readings below are illustrative demo visuals, not
-              real patient data.
+            <p className="text-xs text-blue-200/85">
+              Pricing: <strong className="text-white">Coming Soon</strong> · Simulated screen readings below are
+              illustrative demo visuals, not real patient data.
             </p>
           </div>
-
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl overflow-hidden border border-slate-200 bg-white shadow-[0_24px_56px_-24px_rgba(8,22,46,0.22)]">
-              <img
-                src={SMART_WATCH_IMAGE}
-                alt="TapCare Smart Health Watch product render"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover aspect-[4/3]"
-              />
-            </div>
-          </div>
         </div>
+
+        {/* Subtle Sound Toggle */}
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? 'Unmute background video' : 'Mute background video'}
+          className="absolute bottom-5 right-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#08162E]/75 hover:bg-[#08162E] text-white text-xs font-semibold border border-white/20 backdrop-blur-md cursor-pointer transition-colors"
+        >
+          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          {muted ? 'Unmute Video' : 'Sound On'}
+        </button>
       </section>
 
       {/* Interactive 7-Screen Watch Mockup */}

@@ -40,8 +40,8 @@ export function AuthModal({ open, onClose, onSignedIn }: AuthModalProps) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#08162E]/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 p-7 relative">
+    <div className="tc-backdrop-enter fixed inset-0 z-50 bg-[#08162E]/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="tc-modal-enter bg-white w-full max-w-md rounded-2xl border border-slate-200 p-7 relative">
         <button
           type="button"
           onClick={onClose}

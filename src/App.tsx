@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
   collection,
@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { AdminDashboard } from './components/AdminDashboard';
+import { TapCareCrm } from './components/TapCareCrm';
 import { AuthModal } from './components/AuthModal';
 import { CardStoreSection } from './components/CardStoreSection';
 import { CardStudio } from './components/CardStudio';
@@ -66,6 +66,8 @@ function AppInner() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutDiscount, setCheckoutDiscount] = useState({ code: '', amount: 0 });
   const [toast, setToast] = useState('');
+  const [navTransitionKey, setNavTransitionKey] = useState(0);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   const isAdmin = Boolean(
     firebaseUser?.emailVerified &&
@@ -77,9 +79,14 @@ function AppInner() {
     window.setTimeout(() => setToast(''), 3200);
   }, []);
 
-  // Parse ?emergency=TC-... URL parameter on first load
+  // Parse ?emergency=TC-... URL parameter and standalone /crm route on first load
   useEffect(() => {
+    const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase();
     const params = new URLSearchParams(window.location.search);
+    if (pathname === '/crm' || params.get('crm') === 'true') {
+      setView('admin');
+      return;
+    }
     const emId = params.get('emergency');
     if (emId) {
       setEmergencyLookupId(emId);
@@ -95,6 +102,64 @@ function AppInner() {
       .then((data: ServerConfigStatus) => setConfigStatus(data))
       .catch(() => {});
   }, []);
+
+  // Smooth scroll-reveal for below-the-fold sections across every page
+  useEffect(() => {
+    setNavTransitionKey((k) => k + 1);
+
+    const container = mainRef.current;
+    if (!container) return;
+
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') return;
+
+    const sections = Array.from(container.querySelectorAll<HTMLElement>('section'));
+    const toReveal: HTMLElement[] = [];
+
+    sections.forEach((sec, idx) => {
+      if (idx === 0) return; // keep hero / first section instantly visible
+      const rect = sec.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.92) {
+        sec.classList.add('tc-reveal');
+        toReveal.push(sec);
+      }
+    });
+
+    if (toReveal.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('tc-reveal-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.04, rootMargin: '0px 0px -36px 0px' },
+    );
+
+    toReveal.forEach((el) => observer.observe(el));
+
+    // Also reveal all sections cleanly when jumping via anchor links or scrolling quickly
+    const revealVisibleFallback = () => {
+      toReveal.forEach((el) => {
+        if (!el.classList.contains('tc-reveal-visible')) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top < window.innerHeight * 1.1) {
+            el.classList.add('tc-reveal-visible');
+            observer.unobserve(el);
+          }
+        }
+      });
+    };
+    window.addEventListener('scroll', revealVisibleFallback, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', revealVisibleFallback);
+    };
+  }, [view]);
 
   const refreshCatalog = useCallback(async () => {
     try {
@@ -179,14 +244,13 @@ function AppInner() {
   }, [preferredRole]);
 
   const handleNavigate = (nextView: AppView, sectionId?: string) => {
-    if ((nextView === 'patient' || nextView === 'doctor' || nextView === 'hospital' || nextView === 'admin') && !firebaseUser) {
+    if ((nextView === 'patient' || nextView === 'doctor' || nextView === 'hospital') && !firebaseUser) {
       setView(nextView);
       setAuthModalOpen(true);
       return;
     }
 
-    if (nextView === 'admin' && !isAdmin) {
-      showToast('Admin Console access is restricted to authorized administrators.');
+    if (nextView === 'admin') {
       return;
     }
 
@@ -271,29 +335,56 @@ function AppInner() {
 
   if (view === 'emergency') {
     return (
-      <EmergencyPage
-        tapCareId={emergencyLookupId}
-        onBackHome={() => {
-          window.history.replaceState({}, '', window.location.pathname);
-          setView('landing');
-        }}
-      />
+      <div key="emergency-view" className="tc-page-enter">
+        <EmergencyPage
+          tapCareId={emergencyLookupId}
+          onBackHome={() => {
+            window.history.replaceState({}, '', window.location.pathname);
+            setView('landing');
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'admin') {
+    return (
+      <div key="crm-view" className="tc-page-enter">
+        <TapCareCrm
+          authReady={authReady}
+          isAdmin={isAdmin}
+          userAccount={userAccount}
+          products={products}
+          plans={plans}
+          onRefreshCatalog={refreshCatalog}
+          onSignOut={async () => {
+            await signOut(auth);
+            showToast('Signed out of TapCare CRM.');
+          }}
+          onExitToSite={() => {
+            window.history.replaceState({}, '', '/');
+            setView('landing');
+          }}
+        />
+      </div>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#08162E]">
+      {navTransitionKey > 1 && <div key={navTransitionKey} className="tc-route-bar" aria-hidden="true" />}
+
       <Header
         currentView={view}
         userAccount={userAccount}
-        isAdmin={isAdmin}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
         onNavigate={handleNavigate}
         onOpenAuth={() => setAuthModalOpen(true)}
         onOpenCart={() => setCartOpen(true)}
       />
 
-      <main className="flex-1">
+      <main ref={mainRef} className="flex-1 overflow-x-clip">
+        <div key={view} className="tc-page-enter">
         {view === 'landing' && (
           <LandingPage
             products={products}
@@ -369,17 +460,7 @@ function AppInner() {
           />
         )}
 
-        {view === 'admin' && userAccount && isAdmin && (
-          <AdminDashboard
-            userAccount={userAccount}
-            products={products}
-            plans={plans}
-            onRefreshCatalog={refreshCatalog}
-            onSignOut={handleSignOut}
-          />
-        )}
-
-        {(view === 'patient' || view === 'doctor' || view === 'hospital' || view === 'admin') && !userAccount && authReady && (
+        {(view === 'patient' || view === 'doctor' || view === 'hospital') && !userAccount && authReady && (
           <div className="py-24 px-4 text-center max-w-md mx-auto">
             <h1 className="font-display text-2xl font-bold text-[#08162E] mb-2">Sign in required</h1>
             <p className="text-sm text-slate-600 mb-6">
@@ -394,9 +475,15 @@ function AppInner() {
             </button>
           </div>
         )}
+        </div>
       </main>
 
-      {view === 'landing' || view === 'store' || view === 'studio' ? (
+      {view === 'landing' ||
+      view === 'care-ai' ||
+      view === 'watch' ||
+      view === 'ring' ||
+      view === 'store' ||
+      view === 'studio' ? (
         <Footer onNavigate={handleNavigate} />
       ) : null}
 
@@ -449,7 +536,7 @@ function AppInner() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 bg-[#08162E] text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700"
+          className="tc-toast-enter fixed bottom-5 right-5 z-50 bg-[#08162E] text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700"
         >
           {toast}
         </div>

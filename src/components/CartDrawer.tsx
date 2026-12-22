@@ -23,6 +23,7 @@ export function CartDrawer({
   const [codeInput, setCodeInput] = useState('');
   const [appliedCode, setAppliedCode] = useState('');
   const [codeError, setCodeError] = useState('');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   if (!open) return null;
 
@@ -52,8 +53,8 @@ export function CartDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#08162E]/50" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md bg-white h-full flex flex-col border-l border-slate-200">
+    <div className="tc-backdrop-enter fixed inset-0 z-50 flex justify-end bg-[#08162E]/50" role="dialog" aria-modal="true">
+      <div className="tc-drawer-enter w-full max-w-md bg-white h-full flex flex-col border-l border-slate-200">
         <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#2361F3]" />
@@ -80,11 +81,12 @@ export function CartDrawer({
             items.map((item) => (
               <div key={item.id} className="flex gap-4 pb-4 border-b border-slate-100">
                 <div className="w-20 h-14 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
-                  {item.imageUrl ? (
+                  {item.imageUrl && !failedImages[item.id] ? (
                     <img
                       src={item.imageUrl}
                       alt={item.productName}
                       referrerPolicy="no-referrer"
+                      onError={() => setFailedImages((prev) => ({ ...prev, [item.id]: true }))}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -198,6 +200,9 @@ export function CartDrawer({
             >
               Proceed to Checkout
             </button>
+            <p className="text-[11px] text-center text-slate-500">
+              Supports GPay · PhonePe · Paytm · BHIM · Net Banking · Cards
+            </p>
           </div>
         )}
       </div>
