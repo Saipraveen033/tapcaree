@@ -281,6 +281,7 @@ export interface AuditLog {
 
 export interface ServerConfigStatus {
   cashfreeConfigured: boolean;
+  cashfreeTestMode: boolean;
   cashfreeEnv: 'sandbox' | 'production';
   cashfreeWebhookConfigured: boolean;
   geminiConfigured: boolean;

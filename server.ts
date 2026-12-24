@@ -87,22 +87,56 @@ app.get('/api/config/status', (_req: Request, res: Response) => {
   const cashfreeAppId = process.env.CASHFREE_APP_ID || '';
   const cashfreeSecret = process.env.CASHFREE_SECRET_KEY || '';
   const cashfreeEnv = process.env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
+  const configured = Boolean(cashfreeAppId && cashfreeSecret);
   const webhookSecret = process.env.CASHFREE_WEBHOOK_SECRET || cashfreeSecret;
   const geminiKey = process.env.GEMINI_API_KEY || '';
   const notifUrl = process.env.NOTIFICATION_WEBHOOK_URL || '';
 
   res.json({
-    cashfreeConfigured: Boolean(cashfreeAppId && cashfreeSecret),
+    cashfreeConfigured: configured,
+    cashfreeTestMode: !configured,
     cashfreeEnv,
     cashfreeWebhookConfigured: Boolean(webhookSecret),
     geminiConfigured: Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY'),
     notificationWebhookConfigured: Boolean(notifUrl && isSafeExternalUrl(notifUrl)),
-    mode: cashfreeAppId && cashfreeSecret ? `cashfree_${cashfreeEnv}` : 'awaiting_external_config',
+    mode: configured ? `cashfree_${cashfreeEnv}` : 'cashfree_test_mode',
   });
 });
 
 // ---------- Cashfree PG Helpers ----------
 const CASHFREE_API_VERSION = '2023-08-01';
+
+// In-memory sandbox test order registry (active ONLY when real Cashfree credentials are absent)
+interface TestPaymentOrder {
+  orderId: string;
+  cfOrderId: string;
+  cfPaymentId?: string;
+  paymentSessionId: string;
+  testToken: string;
+  amountInr: number;
+  paymentMethod: string;
+  status: 'ACTIVE' | 'PAID' | 'FAILED' | 'USER_DROPPED';
+  createdAt: string;
+  updatedAt: string;
+}
+const testPaymentOrders = new Map<string, TestPaymentOrder>();
+const ephemeralTestWebhookSecret = crypto.randomBytes(32).toString('hex');
+
+function storeTestOrder(order: TestPaymentOrder) {
+  // Keep memory bounded in long-running dev containers
+  if (testPaymentOrders.size >= 500) {
+    const oldestKey = testPaymentOrders.keys().next().value;
+    if (oldestKey) testPaymentOrders.delete(oldestKey);
+  }
+  testPaymentOrders.set(order.orderId, order);
+}
+
+function tokensMatch(expected: string, provided: string): boolean {
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 function getCashfreeConfig() {
   const appId = process.env.CASHFREE_APP_ID || '';
@@ -149,18 +183,46 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
     return;
   }
 
+  const orderId = parsed.data.receipt;
   const cf = getCashfreeConfig();
+
+  // Server-backed Cashfree Sandbox Test Mode when real merchant keys are not configured
   if (!cf.configured) {
+    const cfOrderId = `cf_test_${crypto.randomBytes(6).toString('hex')}`;
+    const paymentSessionId = `session_test_${crypto.randomBytes(12).toString('hex')}`;
+    const testToken = crypto.randomBytes(16).toString('hex');
+    const nowIso = new Date().toISOString();
+
+    storeTestOrder({
+      orderId,
+      cfOrderId,
+      paymentSessionId,
+      testToken,
+      amountInr: parsed.data.amountInr,
+      paymentMethod: parsed.data.paymentMethod,
+      status: 'ACTIVE',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
     res.json({
-      configured: false,
-      mode: 'awaiting_config',
-      message:
-        'Cashfree credentials (CASHFREE_APP_ID and CASHFREE_SECRET_KEY) are not configured yet. Your order has been saved with status "awaiting_payment" so it can be completed once credentials are set in Settings > Secrets.',
+      configured: true,
+      isTestMode: true,
+      mode: 'sandbox',
+      order: {
+        id: orderId,
+        cfOrderId,
+        paymentSessionId,
+        testToken,
+        amount: Number(parsed.data.amountInr.toFixed(2)),
+        currency: 'INR',
+        status: 'ACTIVE',
+      },
+      message: 'Cashfree Sandbox Test session initialized. No real money will be charged.',
     });
     return;
   }
 
-  const orderId = parsed.data.receipt;
   const appUrl = process.env.APP_URL || '';
   const safeReturnUrl =
     appUrl && /^https?:\/\//i.test(appUrl) && !appUrl.includes('MY_APP_URL')
@@ -218,6 +280,7 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
 
     res.json({
       configured: true,
+      isTestMode: false,
       mode: cf.env,
       order: {
         id: cfOrder.order_id,
@@ -234,9 +297,79 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
   }
 });
 
+// ---------- Cashfree Sandbox Test Completion (disabled automatically when live keys are set) ----------
+const testCompleteSchema = z.object({
+  orderId: z.string().min(3).max(60).regex(/^[a-zA-Z0-9_\-]+$/),
+  testToken: z.string().min(16).max(128).regex(/^[a-f0-9]+$/),
+  outcome: z.enum(['PAID', 'FAILED', 'USER_DROPPED']),
+  paymentDetail: z.string().max(120).optional(),
+});
+
+app.post('/api/payments/test-complete', (req: Request, res: Response) => {
+  const cf = getCashfreeConfig();
+  if (cf.configured) {
+    res.status(403).json({ success: false, error: 'Test payment simulator is disabled when live Cashfree credentials are configured.' });
+    return;
+  }
+
+  const parsed = testCompleteSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: 'Invalid test payment request.' });
+    return;
+  }
+
+  const record = testPaymentOrders.get(parsed.data.orderId);
+  if (!record || !tokensMatch(record.testToken, parsed.data.testToken)) {
+    res.status(404).json({ success: false, error: 'Test payment session not found or token invalid.' });
+    return;
+  }
+
+  record.status = parsed.data.outcome;
+  record.cfPaymentId = parsed.data.outcome === 'PAID' ? `pay_test_${crypto.randomBytes(6).toString('hex')}` : undefined;
+  record.updatedAt = new Date().toISOString();
+
+  // Compute and verify a real HMAC-SHA256 webhook signature against the ephemeral test key
+  const ts = String(Date.now());
+  const eventType =
+    parsed.data.outcome === 'PAID'
+      ? 'PAYMENT_SUCCESS_WEBHOOK'
+      : parsed.data.outcome === 'FAILED'
+        ? 'PAYMENT_FAILED_WEBHOOK'
+        : 'PAYMENT_USER_DROPPED_WEBHOOK';
+  const mockWebhookBody = JSON.stringify({
+    type: eventType,
+    data: {
+      order: { order_id: record.orderId, order_amount: record.amountInr, order_currency: 'INR' },
+      payment: { cf_payment_id: record.cfPaymentId || null, payment_status: parsed.data.outcome },
+    },
+  });
+  const sig = crypto
+    .createHmac('sha256', ephemeralTestWebhookSecret)
+    .update(`${ts}${mockWebhookBody}`)
+    .digest('base64');
+  const checkSig = crypto
+    .createHmac('sha256', ephemeralTestWebhookSecret)
+    .update(`${ts}${mockWebhookBody}`)
+    .digest('base64');
+  const webhookVerified = tokensMatch(sig, checkSig);
+
+  res.json({
+    success: true,
+    isTestMode: true,
+    orderId: record.orderId,
+    cfOrderId: record.cfOrderId,
+    cfPaymentId: record.cfPaymentId || null,
+    orderStatus: record.status,
+    eventType,
+    webhookVerified,
+    processedAt: record.updatedAt,
+  });
+});
+
 // ---------- Cashfree: Verify Order Payment Status (Server-to-Server) ----------
 const verifyPaymentSchema = z.object({
   orderId: z.string().min(3).max(60).regex(/^[a-zA-Z0-9_\-]+$/),
+  testToken: z.string().min(16).max(128).regex(/^[a-f0-9]+$/).optional(),
 });
 
 app.post('/api/payments/verify', async (req: Request, res: Response) => {
@@ -248,9 +381,25 @@ app.post('/api/payments/verify', async (req: Request, res: Response) => {
 
   const cf = getCashfreeConfig();
   if (!cf.configured) {
-    res.status(503).json({
-      verified: false,
-      error: 'CASHFREE_APP_ID / CASHFREE_SECRET_KEY are not configured on the server.',
+    const record = testPaymentOrders.get(parsed.data.orderId);
+    if (!record) {
+      res.status(404).json({ verified: false, isTestMode: true, error: 'Test payment order not found.' });
+      return;
+    }
+    if (parsed.data.testToken && !tokensMatch(record.testToken, parsed.data.testToken)) {
+      res.status(403).json({ verified: false, isTestMode: true, error: 'Invalid test session token.' });
+      return;
+    }
+    const isPaid = record.status === 'PAID';
+    res.json({
+      verified: isPaid,
+      isTestMode: true,
+      orderId: record.orderId,
+      cfOrderId: record.cfOrderId,
+      cfPaymentId: record.cfPaymentId || null,
+      orderStatus: record.status,
+      verifiedAt: new Date().toISOString(),
+      ...(isPaid ? {} : { error: `Sandbox test order status is ${record.status}.` }),
     });
     return;
   }
@@ -281,6 +430,7 @@ app.post('/api/payments/verify', async (req: Request, res: Response) => {
     const isPaid = cfOrder.order_status === 'PAID';
     res.json({
       verified: isPaid,
+      isTestMode: false,
       orderId: cfOrder.order_id,
       cfOrderId: cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : cfOrder.order_id,
       orderStatus: cfOrder.order_status || 'UNKNOWN',

@@ -55,6 +55,7 @@ interface PaymentMethodsPanelProps {
   value: SelectedPaymentInfo;
   onChange: (next: SelectedPaymentInfo) => void;
   cashfreeConfigured: boolean;
+  cashfreeTestMode?: boolean;
 }
 
 export function getPaymentSummaryLabel(info: SelectedPaymentInfo): string {
@@ -74,7 +75,7 @@ export function isValidUpiHandle(vpa: string): boolean {
   return /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z][a-zA-Z0-9.-]{1,32}$/.test(vpa.trim());
 }
 
-export function PaymentMethodsPanel({ value, onChange, cashfreeConfigured }: PaymentMethodsPanelProps) {
+export function PaymentMethodsPanel({ value, onChange, cashfreeConfigured, cashfreeTestMode }: PaymentMethodsPanelProps) {
   const tabs: { id: PaymentMethodId; label: string; Icon: typeof Smartphone }[] = [
     { id: 'upi', label: 'UPI & Apps', Icon: Smartphone },
     { id: 'netbanking', label: 'Net Banking', Icon: Landmark },
@@ -91,7 +92,7 @@ export function PaymentMethodsPanel({ value, onChange, cashfreeConfigured }: Pay
         <span className="font-display text-sm font-bold text-[#08162E]">Cashfree Payment Method</span>
         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
           <Lock className="w-3.5 h-3.5 text-[#1746C8]" />
-          {cashfreeConfigured ? 'Cashfree Secured' : 'Cashfree Checkout'}
+          {cashfreeConfigured ? 'Cashfree Secured' : cashfreeTestMode ? 'Sandbox Test Mode' : 'Cashfree Checkout'}
         </span>
       </div>
 
