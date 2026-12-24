@@ -22,6 +22,7 @@ import {
   generateSafeDocId,
 } from '../lib/constants';
 import { db } from '../lib/firebase';
+import { GlowingEdgeCard } from './GlowingEdgeCard';
 import type { AppView, CardProduct, CardTier, PlanAudience, SubscriptionPlan } from '../lib/types';
 import { clampStr, isValidEmail } from '../lib/validation';
 import { CardStoreSection } from './CardStoreSection';
@@ -634,10 +635,11 @@ export function LandingPage({
               </div>
             </div>
 
-            <form
-              onSubmit={handleEnquirySubmit}
-              className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4"
-            >
+            <GlowingEdgeCard mode="light" className="lg:col-span-7">
+              <form
+                onSubmit={handleEnquirySubmit}
+                className="p-6 sm:p-8 space-y-4"
+              >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
@@ -718,7 +720,8 @@ export function LandingPage({
               >
                 {eqSending ? 'Sending...' : 'Send Enquiry'}
               </button>
-            </form>
+              </form>
+            </GlowingEdgeCard>
           </div>
         </div>
       </section>
