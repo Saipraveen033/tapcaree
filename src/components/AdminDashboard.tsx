@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
+  CreditCard,
   Database,
   ExternalLink,
   LayoutDashboard,
@@ -41,6 +42,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 import { formatDateSafe } from '../lib/validation';
+import { AdminTransactionsTab } from './AdminTransactionsTab';
 
 interface AdminDashboardProps {
   userAccount: UserAccount;
@@ -51,7 +53,7 @@ interface AdminDashboardProps {
   onExitToSite?: () => void;
 }
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'plans' | 'users' | 'enquiries';
+type AdminTab = 'overview' | 'transactions' | 'products' | 'orders' | 'plans' | 'users' | 'enquiries';
 
 export function AdminDashboard({
   userAccount,
@@ -231,6 +233,7 @@ export function AdminDashboard({
 
   const tabs: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: 'overview', label: 'CRM Overview', icon: LayoutDashboard },
+    { id: 'transactions', label: 'Transactions', icon: CreditCard },
     { id: 'enquiries', label: 'Leads & Enquiries', icon: Mail },
     { id: 'orders', label: 'Orders & Tracking', icon: ShoppingCart },
     { id: 'users', label: 'Customers', icon: Users },
@@ -343,6 +346,21 @@ export function AdminDashboard({
               </div>
             </div>
           </>
+        )}
+
+        {tab === 'transactions' && (
+          <AdminTransactionsTab
+            orders={orders}
+            onSyncOrderPayment={async (order, nextPaymentStatus) => {
+              await handleUpdateOrder(order, {
+                paymentStatus: nextPaymentStatus,
+                ...(nextPaymentStatus === 'paid' && order.orderStatus === 'Order Placed'
+                  ? { orderStatus: 'Payment Confirmed' as OrderStatus }
+                  : {}),
+              });
+            }}
+            onNotice={showNotice}
+          />
         )}
 
         {tab === 'products' && (

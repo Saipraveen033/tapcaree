@@ -279,11 +279,49 @@ export interface AuditLog {
   createdAt?: unknown;
 }
 
+export type PaymentTransactionStatus =
+  | 'ACTIVE'
+  | 'PAID'
+  | 'FAILED'
+  | 'USER_DROPPED'
+  | 'EXPIRED'
+  | 'REFUNDED'
+  | 'REFUND_PENDING';
+
+export interface PaymentTransaction {
+  order_id: string;
+  cf_order_id?: string | null;
+  cf_payment_id?: string | null;
+  amount_inr: number;
+  currency: string;
+  status: PaymentTransactionStatus;
+  environment: 'TEST' | 'PRODUCTION';
+  payment_method?: string | null;
+  payment_group?: string | null;
+  bank_reference?: string | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
+  last_event_type?: string | null;
+  failure_reason?: string | null;
+  webhook_verified: boolean;
+  refund_id?: string | null;
+  cf_refund_id?: string | null;
+  refund_amount?: number | null;
+  refund_status?: string | null;
+  refund_note?: string | null;
+  payment_time?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ServerConfigStatus {
   cashfreeConfigured: boolean;
   cashfreeTestMode: boolean;
   cashfreeEnv: 'sandbox' | 'production';
+  cashfreeEnvLabel?: 'TEST' | 'PRODUCTION';
   cashfreeWebhookConfigured: boolean;
+  supabaseConfigured?: boolean;
   geminiConfigured: boolean;
   notificationWebhookConfigured: boolean;
   mode: string;
