@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
+import { Analytics } from '@vercel/analytics/react';
 import { TapCareCrm } from './components/TapCareCrm';
 import { AuthModal } from './components/AuthModal';
 import { CardStoreSection } from './components/CardStoreSection';
@@ -549,6 +550,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AppInner />
+      <Analytics />
     </ErrorBoundary>
   );
 }
