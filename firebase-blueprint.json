@@ -205,7 +205,7 @@
         "personalizationSummary": { "type": "string", "maxLength": 240 },
         "paymentStatus": { "type": "string", "enum": ["awaiting_payment", "paid", "failed", "refunded"] },
         "orderStatus": { "type": "string", "enum": ["Order Placed", "Payment Confirmed", "Personalization in Progress", "Manufacturing", "Quality Check", "Dispatched", "Delivered", "Cancelled"] },
-        "razorpayOrderId": { "type": "string", "maxLength": 120 },
+        "cashfreeOrderId": { "type": "string", "maxLength": 120 },
         "trackingId": { "type": "string", "maxLength": 120 },
         "courierName": { "type": "string", "maxLength": 80 },
         "createdAt": { "type": "string" },

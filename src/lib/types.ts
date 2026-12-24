@@ -212,7 +212,7 @@ export interface CardOrder {
   personalizationSummary?: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
-  razorpayOrderId?: string;
+  cashfreeOrderId?: string;
   trackingId?: string;
   courierName?: string;
   createdAt?: unknown;
@@ -280,9 +280,9 @@ export interface AuditLog {
 }
 
 export interface ServerConfigStatus {
-  razorpayConfigured: boolean;
-  razorpayKeyId: string | null;
-  razorpayWebhookConfigured: boolean;
+  cashfreeConfigured: boolean;
+  cashfreeEnv: 'sandbox' | 'production';
+  cashfreeWebhookConfigured: boolean;
   geminiConfigured: boolean;
   notificationWebhookConfigured: boolean;
   mode: string;

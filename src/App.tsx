@@ -319,7 +319,7 @@ function AppInner() {
       showToast(
         plan.priceInr === 0
           ? `${plan.name} plan activated on your account.`
-          : `${plan.name} plan requested (awaiting Razorpay payment verification).`,
+          : `${plan.name} plan requested (awaiting Cashfree payment verification).`,
       );
       setView('patient');
     } catch {

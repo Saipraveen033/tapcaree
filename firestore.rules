@@ -208,7 +208,7 @@ service cloud.firestore {
 
     function isValidOrder(data) {
       return data.keys().hasAll(['orderNumber', 'ownerId', 'customerName', 'mobile', 'email', 'address', 'city', 'state', 'pinCode', 'itemsSummary', 'quantity', 'totalInr', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orderNumber', 'ownerId', 'customerName', 'mobile', 'email', 'address', 'city', 'state', 'pinCode', 'itemsSummary', 'quantity', 'subtotalInr', 'discountCode', 'discountInr', 'totalInr', 'personalizationSummary', 'paymentStatus', 'orderStatus', 'razorpayOrderId', 'trackingId', 'courierName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderNumber', 'ownerId', 'customerName', 'mobile', 'email', 'address', 'city', 'state', 'pinCode', 'itemsSummary', 'quantity', 'subtotalInr', 'discountCode', 'discountInr', 'totalInr', 'personalizationSummary', 'paymentStatus', 'orderStatus', 'cashfreeOrderId', 'trackingId', 'courierName', 'createdAt', 'updatedAt'])
         && isStr(data.orderNumber, 4, 32)
         && isValidId(data.ownerId)
         && isStr(data.customerName, 1, 120)
@@ -227,7 +227,7 @@ service cloud.firestore {
         && isOptStr(data, 'personalizationSummary', 240)
         && data.paymentStatus in ['awaiting_payment', 'paid', 'failed', 'refunded']
         && data.orderStatus in ['Order Placed', 'Payment Confirmed', 'Personalization in Progress', 'Manufacturing', 'Quality Check', 'Dispatched', 'Delivered', 'Cancelled']
-        && isOptStr(data, 'razorpayOrderId', 120)
+        && isOptStr(data, 'cashfreeOrderId', 120)
         && isOptStr(data, 'trackingId', 120)
         && isOptStr(data, 'courierName', 80)
         && data.createdAt is timestamp
@@ -511,7 +511,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId) && isValidOrder(incoming()) && (
         (isAdmin() && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'orderStatus', 'trackingId', 'courierName', 'razorpayOrderId', 'updatedAt'])) ||
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'orderStatus', 'trackingId', 'courierName', 'cashfreeOrderId', 'updatedAt'])) ||
         (isVerified() && isOwner(existing().ownerId)
           && existing().orderStatus == 'Order Placed'
           && incoming().orderStatus == 'Cancelled'

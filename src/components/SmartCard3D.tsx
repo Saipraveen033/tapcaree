@@ -301,14 +301,14 @@ function drawCardBack(
     ctx.drawImage(logoImg, 62, H - 118, drawW, drawH);
     ctx.fillStyle = 'rgba(255,255,255,0.76)';
     ctx.font = '400 20px "DM Sans", system-ui, sans-serif';
-    ctx.fillText('support@tapcare.life  ·  24×7 Emergency Identity Assistance', 62 + drawW + 28, H - 76);
+    ctx.fillText('support@tapcareforyou.com  ·  24×7 Emergency Identity Assistance', 62 + drawW + 28, H - 76);
   } else {
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 32px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText('TapCare', 62, H - 72);
     ctx.fillStyle = 'rgba(255,255,255,0.76)';
     ctx.font = '400 20px "DM Sans", system-ui, sans-serif';
-    ctx.fillText('support@tapcare.life  ·  24×7 Emergency Identity Assistance', 220, H - 74);
+    ctx.fillText('support@tapcareforyou.com  ·  24×7 Emergency Identity Assistance', 220, H - 74);
   }
 
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -365,7 +365,7 @@ function CssSmartCard3D({
 
   useEffect(() => {
     let cancelled = false;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.life';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcareforyou.com';
     const emergencyUrl = `${origin}/?emergency=${encodeURIComponent(safeId)}`;
 
     QRCode.toDataURL(
@@ -680,7 +680,7 @@ function CssSmartCard3D({
                   draggable={false}
                 />
                 <span className="text-[9px] sm:text-[10px] text-white/80">
-                  support@tapcare.life · 24×7 Assistance
+                  support@tapcareforyou.com · 24×7 Assistance
                 </span>
               </div>
               <p className="text-[8px] sm:text-[9px] text-white/55 mt-1">
@@ -756,7 +756,7 @@ export function SmartCard3D({
     if (!frontCanvas || !backCanvas) return;
 
     const qrCanvas = document.createElement('canvas');
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcare.life';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tapcareforyou.com';
     const safeId = (tapCareId || 'TC-DEMO-2026').replace(/[^A-Z0-9\-]/gi, '').toUpperCase();
     const emergencyUrl = `${origin}/?emergency=${encodeURIComponent(safeId)}`;
 

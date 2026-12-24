@@ -34,7 +34,7 @@ const HOST = getCliArg('--host') || process.env.HOST || '0.0.0.0';
 
 const app = express();
 
-// Capture raw body for Razorpay webhook signature verification
+// Capture raw body for Cashfree webhook signature verification
 app.use(
   express.json({
     limit: '12mb',
@@ -84,26 +84,61 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.get('/api/config/status', (_req: Request, res: Response) => {
-  const razorpayKeyId = process.env.RAZORPAY_KEY_ID || '';
-  const razorpaySecret = process.env.RAZORPAY_KEY_SECRET || '';
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+  const cashfreeAppId = process.env.CASHFREE_APP_ID || '';
+  const cashfreeSecret = process.env.CASHFREE_SECRET_KEY || '';
+  const cashfreeEnv = process.env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
+  const webhookSecret = process.env.CASHFREE_WEBHOOK_SECRET || cashfreeSecret;
   const geminiKey = process.env.GEMINI_API_KEY || '';
   const notifUrl = process.env.NOTIFICATION_WEBHOOK_URL || '';
 
   res.json({
-    razorpayConfigured: Boolean(razorpayKeyId && razorpaySecret),
-    razorpayKeyId: razorpayKeyId || null,
-    razorpayWebhookConfigured: Boolean(webhookSecret),
+    cashfreeConfigured: Boolean(cashfreeAppId && cashfreeSecret),
+    cashfreeEnv,
+    cashfreeWebhookConfigured: Boolean(webhookSecret),
     geminiConfigured: Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY'),
     notificationWebhookConfigured: Boolean(notifUrl && isSafeExternalUrl(notifUrl)),
-    mode: razorpayKeyId && razorpaySecret ? 'razorpay_live_api' : 'awaiting_external_config',
+    mode: cashfreeAppId && cashfreeSecret ? `cashfree_${cashfreeEnv}` : 'awaiting_external_config',
   });
 });
 
-// ---------- Razorpay: Create Order ----------
+// ---------- Cashfree PG Helpers ----------
+const CASHFREE_API_VERSION = '2023-08-01';
+
+function getCashfreeConfig() {
+  const appId = process.env.CASHFREE_APP_ID || '';
+  const secretKey = process.env.CASHFREE_SECRET_KEY || '';
+  const env: 'sandbox' | 'production' = process.env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
+  const baseUrl = env === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
+  return { appId, secretKey, env, baseUrl, configured: Boolean(appId && secretKey) };
+}
+
+function sanitizeIndianPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length >= 10) return digits.slice(-10);
+  return '9999999999';
+}
+
+function resolvePaymentMethodsParam(method?: string): string {
+  if (method === 'upi') return 'upi';
+  if (method === 'netbanking') return 'nb';
+  if (method === 'debit') return 'dc';
+  if (method === 'credit') return 'cc';
+  return 'upi,nb,cc,dc';
+}
+
+// ---------- Cashfree: Create Order (UPI / Net Banking / Cards) ----------
 const createOrderSchema = z.object({
   amountInr: z.number().int().min(1).max(5000000),
-  receipt: z.string().min(3).max(40).regex(/^[a-zA-Z0-9_\-]+$/),
+  receipt: z.string().min(3).max(45).regex(/^[a-zA-Z0-9_\-]+$/),
+  paymentMethod: z.enum(['upi', 'netbanking', 'credit', 'debit']).optional().default('upi'),
+  customer: z
+    .object({
+      id: z.string().min(1).max(64),
+      name: z.string().min(1).max(120),
+      email: z.string().email().max(180),
+      phone: z.string().min(6).max(20),
+    })
+    .optional(),
   notes: z.record(z.string(), z.string().max(120)).optional(),
 });
 
@@ -114,137 +149,188 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
     return;
   }
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-
-  if (!keyId || !keySecret) {
+  const cf = getCashfreeConfig();
+  if (!cf.configured) {
     res.json({
       configured: false,
       mode: 'awaiting_config',
       message:
-        'Razorpay Test Mode credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured yet. Your order has been saved with status "awaiting_payment" so it can be completed once credentials are set in Settings > Secrets.',
+        'Cashfree credentials (CASHFREE_APP_ID and CASHFREE_SECRET_KEY) are not configured yet. Your order has been saved with status "awaiting_payment" so it can be completed once credentials are set in Settings > Secrets.',
+    });
+    return;
+  }
+
+  const orderId = parsed.data.receipt;
+  const appUrl = process.env.APP_URL || '';
+  const safeReturnUrl =
+    appUrl && /^https?:\/\//i.test(appUrl) && !appUrl.includes('MY_APP_URL')
+      ? `${appUrl.replace(/\/$/, '')}/?cf_order_id=${encodeURIComponent(orderId)}`
+      : undefined;
+
+  const customerId = (parsed.data.customer?.id || `cust_${orderId}`).replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 50);
+
+  const payload: Record<string, unknown> = {
+    order_id: orderId,
+    order_amount: Number(parsed.data.amountInr.toFixed(2)),
+    order_currency: 'INR',
+    customer_details: {
+      customer_id: customerId,
+      customer_name: parsed.data.customer?.name || 'TapCare Customer',
+      customer_email: parsed.data.customer?.email || 'support@tapcareforyou.com',
+      customer_phone: sanitizeIndianPhone(parsed.data.customer?.phone || ''),
+    },
+    order_meta: {
+      payment_methods: resolvePaymentMethodsParam(parsed.data.paymentMethod),
+      ...(safeReturnUrl ? { return_url: safeReturnUrl } : {}),
+    },
+    order_note: parsed.data.notes?.paymentMethod
+      ? `TapCare order via ${parsed.data.notes.paymentMethod}`.slice(0, 200)
+      : 'TapCare Smart Medical Card Order',
+    ...(parsed.data.notes ? { order_tags: parsed.data.notes } : {}),
+  };
+
+  try {
+    const cfRes = await fetch(`${cf.baseUrl}/orders`, {
+      method: 'POST',
+      headers: {
+        'x-client-id': cf.appId,
+        'x-client-secret': cf.secretKey,
+        'x-api-version': CASHFREE_API_VERSION,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!cfRes.ok) {
+      const text = await cfRes.text();
+      res.status(502).json({ error: 'Unable to create Cashfree order.', details: text.slice(0, 300) });
+      return;
+    }
+
+    const cfOrder = (await cfRes.json()) as {
+      cf_order_id?: string | number;
+      order_id: string;
+      payment_session_id: string;
+      order_amount: number;
+      order_currency: string;
+      order_status: string;
+    };
+
+    res.json({
+      configured: true,
+      mode: cf.env,
+      order: {
+        id: cfOrder.order_id,
+        cfOrderId: cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : cfOrder.order_id,
+        paymentSessionId: cfOrder.payment_session_id,
+        amount: cfOrder.order_amount,
+        currency: cfOrder.order_currency || 'INR',
+        status: cfOrder.order_status,
+      },
+    });
+  } catch (err) {
+    console.error('Cashfree order error:', err);
+    res.status(500).json({ error: 'Server error while reaching Cashfree API.' });
+  }
+});
+
+// ---------- Cashfree: Verify Order Payment Status (Server-to-Server) ----------
+const verifyPaymentSchema = z.object({
+  orderId: z.string().min(3).max(60).regex(/^[a-zA-Z0-9_\-]+$/),
+});
+
+app.post('/api/payments/verify', async (req: Request, res: Response) => {
+  const parsed = verifyPaymentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ verified: false, error: 'Missing or invalid orderId.' });
+    return;
+  }
+
+  const cf = getCashfreeConfig();
+  if (!cf.configured) {
+    res.status(503).json({
+      verified: false,
+      error: 'CASHFREE_APP_ID / CASHFREE_SECRET_KEY are not configured on the server.',
     });
     return;
   }
 
   try {
-    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
+    const cfRes = await fetch(`${cf.baseUrl}/orders/${encodeURIComponent(parsed.data.orderId)}`, {
+      method: 'GET',
       headers: {
-        Authorization: `Basic ${authHeader}`,
-        'Content-Type': 'application/json',
+        'x-client-id': cf.appId,
+        'x-client-secret': cf.secretKey,
+        'x-api-version': CASHFREE_API_VERSION,
       },
-      body: JSON.stringify({
-        amount: parsed.data.amountInr * 100, // paise
-        currency: 'INR',
-        receipt: parsed.data.receipt,
-        notes: parsed.data.notes ?? {},
-      }),
     });
 
-    if (!rzpRes.ok) {
-      const text = await rzpRes.text();
-      res.status(502).json({ error: 'Unable to create Razorpay order.', details: text.slice(0, 300) });
+    if (!cfRes.ok) {
+      res.status(502).json({ verified: false, error: 'Unable to fetch order status from Cashfree.' });
       return;
     }
 
-    const rzpOrder = (await rzpRes.json()) as {
-      id: string;
-      amount: number;
-      currency: string;
-      receipt: string;
-      status: string;
+    const cfOrder = (await cfRes.json()) as {
+      order_id: string;
+      cf_order_id?: string | number;
+      order_status?: string;
+      order_amount?: number;
+      order_currency?: string;
     };
 
+    const isPaid = cfOrder.order_status === 'PAID';
     res.json({
-      configured: true,
-      keyId,
-      order: rzpOrder,
+      verified: isPaid,
+      orderId: cfOrder.order_id,
+      cfOrderId: cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : cfOrder.order_id,
+      orderStatus: cfOrder.order_status || 'UNKNOWN',
+      verifiedAt: new Date().toISOString(),
+      ...(isPaid ? {} : { error: `Cashfree order status is ${cfOrder.order_status || 'PENDING'}.` }),
     });
   } catch (err) {
-    console.error('Razorpay order error:', err);
-    res.status(500).json({ error: 'Server error while reaching Razorpay API.' });
+    console.error('Cashfree verification error:', err);
+    res.status(502).json({ verified: false, error: 'Failed to verify payment with Cashfree.' });
   }
 });
 
-// ---------- Razorpay: Verify Payment Signature ----------
-const verifyPaymentSchema = z.object({
-  razorpay_order_id: z.string().min(4).max(120),
-  razorpay_payment_id: z.string().min(4).max(120),
-  razorpay_signature: z.string().min(10).max(256),
-});
-
-app.post('/api/payments/verify', (req: Request, res: Response) => {
-  const parsed = verifyPaymentSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ verified: false, error: 'Missing required signature fields.' });
-    return;
-  }
-
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keySecret) {
-    res.status(503).json({
-      verified: false,
-      error: 'RAZORPAY_KEY_SECRET is not configured on the server.',
-    });
-    return;
-  }
-
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
-  const expected = crypto
-    .createHmac('sha256', keySecret)
-    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-    .digest('hex');
-
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const receivedBuf = Buffer.from(razorpay_signature, 'utf8');
-
-  const verified =
-    expectedBuf.length === receivedBuf.length && crypto.timingSafeEqual(expectedBuf, receivedBuf);
-
-  if (!verified) {
-    res.status(400).json({ verified: false, error: 'Invalid payment signature.' });
-    return;
-  }
-
-  res.json({
-    verified: true,
-    razorpayOrderId: razorpay_order_id,
-    razorpayPaymentId: razorpay_payment_id,
-    verifiedAt: new Date().toISOString(),
-  });
-});
-
-// ---------- Razorpay: Webhook Verification ----------
+// ---------- Cashfree: Webhook Verification (HMAC-SHA256 base64) ----------
 app.post('/api/payments/webhook', (req: Request & { rawBody?: Buffer }, res: Response) => {
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const webhookSecret = process.env.CASHFREE_WEBHOOK_SECRET || process.env.CASHFREE_SECRET_KEY || '';
   if (!webhookSecret) {
-    res.status(503).json({ received: false, error: 'RAZORPAY_WEBHOOK_SECRET is not configured.' });
+    res.status(503).json({ received: false, error: 'CASHFREE_SECRET_KEY is not configured.' });
     return;
   }
 
-  const signature = req.headers['x-razorpay-signature'];
-  if (typeof signature !== 'string' || !req.rawBody) {
-    res.status(400).json({ received: false, error: 'Missing webhook signature or body.' });
+  const signature = req.headers['x-webhook-signature'];
+  const timestamp = req.headers['x-webhook-timestamp'];
+  if (typeof signature !== 'string' || typeof timestamp !== 'string' || !req.rawBody) {
+    res.status(400).json({ received: false, error: 'Missing webhook signature, timestamp, or body.' });
     return;
   }
 
+  // Optional replay-window guard (reject webhooks older than 10 minutes)
+  const tsNum = Number(timestamp);
+  if (Number.isFinite(tsNum) && Math.abs(Date.now() - tsNum) > 10 * 60 * 1000) {
+    res.status(400).json({ received: false, error: 'Stale webhook timestamp.' });
+    return;
+  }
+
+  const signedPayload = `${timestamp}${req.rawBody.toString('utf8')}`;
   const expected = crypto
     .createHmac('sha256', webhookSecret)
-    .update(req.rawBody)
-    .digest('hex');
+    .update(signedPayload)
+    .digest('base64');
 
   const expectedBuf = Buffer.from(expected, 'utf8');
   const receivedBuf = Buffer.from(signature, 'utf8');
 
   if (expectedBuf.length !== receivedBuf.length || !crypto.timingSafeEqual(expectedBuf, receivedBuf)) {
-    res.status(401).json({ received: false, error: 'Invalid webhook signature.' });
+    res.status(401).json({ received: false, error: 'Invalid Cashfree webhook signature.' });
     return;
   }
 
-  const eventName = typeof req.body?.event === 'string' ? req.body.event : 'unknown';
-  res.json({ received: true, event: eventName, verifiedAt: new Date().toISOString() });
+  const eventType = typeof req.body?.type === 'string' ? req.body.type : 'unknown';
+  res.json({ received: true, event: eventType, verifiedAt: new Date().toISOString() });
 });
 
 // ---------- Gemini AI: Plain-Language Medical Report Explanation ----------
@@ -546,7 +632,7 @@ app.post('/api/notifications/dispatch', async (req: Request, res: Response) => {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        from: process.env.NOTIFICATION_FROM_EMAIL || 'noreply@tapcare.life',
+        from: process.env.NOTIFICATION_FROM_EMAIL || 'noreply@tapcareforyou.com',
         channel: parsed.data.channel,
         category: resolvedType,
         type: resolvedType,

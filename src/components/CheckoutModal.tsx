@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react';
 import { formatInr, generateOrderNumber, generateSafeDocId } from '../lib/constants';
@@ -12,32 +12,39 @@ import {
   type SelectedPaymentInfo,
 } from './PaymentMethodsPanel';
 
-interface RazorpayCheckoutResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
+interface CashfreeCheckoutResult {
+  error?: { message?: string };
+  redirect?: boolean;
+  paymentDetails?: { paymentMessage?: string };
 }
 
-interface RazorpayWindow extends Window {
-  Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+interface CashfreeInstance {
+  checkout: (options: {
+    paymentSessionId: string;
+    redirectTarget?: '_modal' | '_self' | '_blank';
+  }) => Promise<CashfreeCheckoutResult>;
 }
 
-function loadRazorpayScript(): Promise<boolean> {
+interface CashfreeWindow extends Window {
+  Cashfree?: (options: { mode: 'sandbox' | 'production' }) => CashfreeInstance;
+}
+
+function loadCashfreeScript(): Promise<boolean> {
   return new Promise((resolve) => {
-    if ((window as RazorpayWindow).Razorpay) {
+    if ((window as CashfreeWindow).Cashfree) {
       resolve(true);
       return;
     }
-    const existing = document.querySelector('script[data-razorpay="true"]');
+    const existing = document.querySelector('script[data-cashfree="true"]');
     if (existing) {
       existing.addEventListener('load', () => resolve(true));
       existing.addEventListener('error', () => resolve(false));
       return;
     }
     const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     script.async = true;
-    script.dataset.razorpay = 'true';
+    script.dataset.cashfree = 'true';
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
@@ -76,6 +83,7 @@ export function CheckoutModal({
   const [pinCode, setPinCode] = useState('');
   const [paymentInfo, setPaymentInfo] = useState<SelectedPaymentInfo>({
     method: 'upi',
+    upiFlow: 'intent',
     upiApp: 'gpay',
     upiId: '',
     bankCode: 'HDFC',
@@ -106,7 +114,7 @@ export function CheckoutModal({
     .join('; ')
     .slice(0, 240);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -121,24 +129,33 @@ export function CheckoutModal({
     if (clampStr(address, 300).length < 4) return setError('Please enter a complete delivery address.');
     if (!clampStr(city, 80) || !clampStr(stateName, 80)) return setError('Please enter your city and state.');
     if (!isValidPinCode(pinCode)) return setError('Please enter a valid PIN code.');
-    if (paymentInfo.method === 'upi' && paymentInfo.upiApp === 'custom' && !isValidUpiHandle(paymentInfo.upiId)) {
+    if (paymentInfo.method === 'upi' && paymentInfo.upiFlow === 'collect' && !isValidUpiHandle(paymentInfo.upiId)) {
       return setError('Please enter a valid UPI ID (for example: name@okhdfcbank).');
     }
 
     const paymentLabel = getPaymentSummaryLabel(paymentInfo);
+    const apiPaymentMethod: 'upi' | 'netbanking' | 'credit' | 'debit' =
+      paymentInfo.method === 'card' ? paymentInfo.cardType : paymentInfo.method;
 
     setSubmitting(true);
     try {
       const orderId = generateSafeDocId('ord');
       const orderNumber = generateOrderNumber();
 
-      // 1. Ask server to create Razorpay order (returns awaiting_config if keys aren't set yet)
+      // 1. Ask server to create Cashfree PG order (returns awaiting_config if keys aren't set yet)
       const payRes = await fetch('/api/payments/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amountInr: Math.max(1, totalInr),
           receipt: orderNumber,
+          paymentMethod: apiPaymentMethod,
+          customer: {
+            id: userAccount.uid,
+            name: clampStr(fullName, 120),
+            email: clampStr(email, 180),
+            phone: clampStr(mobile, 20),
+          },
           notes: {
             tapCareId: userAccount.tapCareId,
             items: itemsSummary.slice(0, 100),
@@ -148,13 +165,19 @@ export function CheckoutModal({
       });
       const payData = (await payRes.json()) as {
         configured?: boolean;
-        keyId?: string;
-        order?: { id: string; amount: number; currency: string };
+        mode?: 'sandbox' | 'production' | 'awaiting_config';
+        order?: {
+          id: string;
+          cfOrderId?: string;
+          paymentSessionId?: string;
+          amount: number;
+          currency: string;
+        };
         message?: string;
         error?: string;
       };
 
-      const razorpayOrderId = payData.configured && payData.order?.id ? payData.order.id : '';
+      const cashfreeOrderId = payData.configured && payData.order?.id ? payData.order.id : '';
 
       // 2. Persist order securely to Firestore with schema-allowed fields only
       const orderDoc: Record<string, unknown> = {
@@ -179,7 +202,7 @@ export function CheckoutModal({
       };
       if (discountCode) orderDoc.discountCode = clampStr(discountCode, 32);
       if (personalizationSummary) orderDoc.personalizationSummary = personalizationSummary;
-      if (razorpayOrderId) orderDoc.razorpayOrderId = razorpayOrderId;
+      if (cashfreeOrderId) orderDoc.cashfreeOrderId = cashfreeOrderId;
 
       try {
         await setDoc(doc(db, 'orders', orderId), orderDoc);
@@ -187,14 +210,14 @@ export function CheckoutModal({
         handleFirestoreError(err, OperationType.CREATE, `orders/${orderId}`);
       }
 
-      // 3. Create in-app notification including selected payment method
+      // 3. Create in-app notification including selected Cashfree payment method
       const notifId = generateSafeDocId('notif');
       try {
         await setDoc(doc(db, 'notifications', notifId), {
           ownerId: userAccount.uid,
           title: `Order ${orderNumber} placed`,
           message: payData.configured
-            ? `Razorpay order ${razorpayOrderId} initialized via ${paymentLabel} for ${formatInr(totalInr)}.`
+            ? `Cashfree order ${cashfreeOrderId} initialized via ${paymentLabel} for ${formatInr(totalInr)}.`
             : `Order saved awaiting payment via ${paymentLabel} (${formatInr(totalInr)}).`,
           channel: 'in_app',
           read: false,
@@ -204,94 +227,75 @@ export function CheckoutModal({
         // non-blocking notification write
       }
 
-      // 4. If Razorpay credentials are configured, open real Razorpay Checkout pre-focused on chosen method
-      if (payData.configured && payData.keyId && payData.order?.id) {
-        const sdkLoaded = await loadRazorpayScript();
-        const Rzp = (window as RazorpayWindow).Razorpay;
-        if (sdkLoaded && Rzp) {
-          const methodFlags = {
-            upi: paymentInfo.method === 'upi',
-            netbanking: paymentInfo.method === 'netbanking',
-            card: paymentInfo.method === 'card',
-            wallet: false,
-            emi: false,
-            paylater: false,
-          };
-          const rzp = new Rzp({
-            key: payData.keyId,
-            amount: payData.order.amount,
-            currency: payData.order.currency || 'INR',
-            name: 'TapCare',
-            description: itemsSummary.slice(0, 120),
-            order_id: payData.order.id,
-            prefill: {
-              name: clampStr(fullName, 120),
-              email: clampStr(email, 180),
-              contact: clampStr(mobile, 20),
-              ...(paymentInfo.method === 'upi' && paymentInfo.upiApp === 'custom' && paymentInfo.upiId.trim()
-                ? { vpa: paymentInfo.upiId.trim() }
-                : {}),
-              ...(paymentInfo.method === 'netbanking' ? { method: 'netbanking' } : {}),
-            },
-            config: {
-              display: {
-                preferences: { show_default_blocks: true },
-              },
-            },
-            method: methodFlags,
-            theme: { color: '#2361F3' },
-            handler: async (response: RazorpayCheckoutResponse) => {
-              try {
-                const verifyRes = await fetch('/api/payments/verify', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(response),
-                });
-                const verifyData = (await verifyRes.json()) as { verified?: boolean; error?: string };
-                setResult({
-                  orderNumber,
-                  paymentState: verifyData.verified ? 'verified' : 'awaiting_verification',
-                  paymentLabel,
-                  message: verifyData.verified
-                    ? `Payment verified by server (${response.razorpay_payment_id}) via ${paymentLabel}. Order confirmation will reflect shortly.`
-                    : verifyData.error || 'Payment received and awaiting server verification.',
-                });
-                onOrderSuccess(orderNumber);
-              } catch {
-                setResult({
-                  orderNumber,
-                  paymentState: 'awaiting_verification',
-                  paymentLabel,
-                  message: `Checkout completed for ${orderNumber}; server signature verification is pending.`,
-                });
-                onOrderSuccess(orderNumber);
-              }
-            },
-            modal: {
-              ondismiss: () => {
-                setResult({
-                  orderNumber,
-                  paymentState: 'razorpay_ready',
-                  paymentLabel,
-                  message: `Order ${orderNumber} (${razorpayOrderId}) is saved with status "awaiting_payment" via ${paymentLabel}.`,
-                });
-                onOrderSuccess(orderNumber);
-              },
-            },
+      // 4. If Cashfree credentials are configured, open real Cashfree PG v3 Checkout modal
+      if (payData.configured && payData.order?.paymentSessionId) {
+        const sdkLoaded = await loadCashfreeScript();
+        const CashfreeFactory = (window as CashfreeWindow).Cashfree;
+        if (sdkLoaded && CashfreeFactory) {
+          const cf = CashfreeFactory({
+            mode: payData.mode === 'production' ? 'production' : 'sandbox',
           });
-          rzp.open();
+
+          const cfResult = await cf.checkout({
+            paymentSessionId: payData.order.paymentSessionId,
+            redirectTarget: '_modal',
+          });
+
+          if (cfResult?.error) {
+            setResult({
+              orderNumber,
+              paymentState: 'cashfree_ready',
+              paymentLabel,
+              message:
+                cfResult.error.message ||
+                `Order ${orderNumber} (${cashfreeOrderId}) is saved with status "awaiting_payment" via ${paymentLabel}.`,
+            });
+            onOrderSuccess(orderNumber);
+            return;
+          }
+
+          // Server-to-server order verification with Cashfree API
+          try {
+            const verifyRes = await fetch('/api/payments/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ orderId: cashfreeOrderId }),
+            });
+            const verifyData = (await verifyRes.json()) as {
+              verified?: boolean;
+              cfOrderId?: string;
+              orderStatus?: string;
+              error?: string;
+            };
+            setResult({
+              orderNumber,
+              paymentState: verifyData.verified ? 'verified' : 'awaiting_verification',
+              paymentLabel,
+              message: verifyData.verified
+                ? `Payment verified with Cashfree (${verifyData.cfOrderId || cashfreeOrderId}) via ${paymentLabel}. Order confirmation will reflect shortly.`
+                : verifyData.error || `Order ${orderNumber} is awaiting payment confirmation (${verifyData.orderStatus || 'PENDING'}).`,
+            });
+          } catch {
+            setResult({
+              orderNumber,
+              paymentState: 'awaiting_verification',
+              paymentLabel,
+              message: `Checkout closed for ${orderNumber}; server status verification with Cashfree is pending.`,
+            });
+          }
+          onOrderSuccess(orderNumber);
           return;
         }
       }
 
       setResult({
         orderNumber,
-        paymentState: payData.configured ? 'razorpay_ready' : 'awaiting_config',
+        paymentState: payData.configured ? 'cashfree_ready' : 'awaiting_config',
         paymentLabel,
         message: payData.configured
-          ? `Your Razorpay order (${razorpayOrderId}) is created for ${paymentLabel} and awaiting verification.`
+          ? `Your Cashfree order (${cashfreeOrderId}) is created for ${paymentLabel} and awaiting payment.`
           : payData.message ||
-            `Order saved with preferred method ${paymentLabel} and status "awaiting_payment" until Razorpay credentials are added in Settings > Secrets.`,
+            `Order saved with preferred method ${paymentLabel} and status "awaiting_payment" until Cashfree credentials are added in Settings > Secrets.`,
       });
       onOrderSuccess(orderNumber);
     } catch (err) {
@@ -325,7 +329,7 @@ export function CheckoutModal({
               <p><strong className="text-[#08162E]">Items:</strong> {itemsSummary}</p>
               <p><strong className="text-[#08162E]">Total Payable:</strong> <span className="tabular-nums">{formatInr(totalInr)}</span></p>
               <p><strong className="text-[#08162E]">Selected Method:</strong> {result.paymentLabel}</p>
-              <p><strong className="text-[#08162E]">Payment Status:</strong> {result.paymentState === 'verified' ? 'verified (server HMAC)' : 'awaiting_payment (server-verified only)'}</p>
+              <p><strong className="text-[#08162E]">Payment Status:</strong> {result.paymentState === 'verified' ? 'verified (Cashfree server-checked)' : 'awaiting_payment (server-verified only)'}</p>
               <p><strong className="text-[#08162E]">Order Stage:</strong> Order Placed</p>
             </div>
             <button
@@ -441,7 +445,7 @@ export function CheckoutModal({
             <PaymentMethodsPanel
               value={paymentInfo}
               onChange={setPaymentInfo}
-              razorpayConfigured={Boolean(configStatus?.razorpayConfigured)}
+              cashfreeConfigured={Boolean(configStatus?.cashfreeConfigured)}
             />
 
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
@@ -464,9 +468,9 @@ export function CheckoutModal({
             <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
               <CreditCard className="w-4 h-4 text-[#1746C8] shrink-0 mt-0.5" />
               <span>
-                {configStatus?.razorpayConfigured
-                  ? `Ready to launch Razorpay Checkout for ${getPaymentSummaryLabel(paymentInfo)} with server-side HMAC-SHA256 verification.`
-                  : 'UPI Apps, Net Banking, and Cards are connected to Razorpay Checkout. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Settings > Secrets to enable live payment capture—until then, orders are saved cleanly as "awaiting_payment".'}
+                {configStatus?.cashfreeConfigured
+                  ? `Ready to launch Cashfree Checkout (${configStatus.cashfreeEnv}) for ${getPaymentSummaryLabel(paymentInfo)} with server-side status verification.`
+                  : 'UPI Apps, UPI QR, UPI ID, Net Banking, and Cards are connected to Cashfree Payment Gateway. Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Settings > Secrets to enable live payment capture—until then, orders are saved cleanly as "awaiting_payment".'}
               </span>
             </div>
 
@@ -477,7 +481,7 @@ export function CheckoutModal({
             <div className="flex items-center justify-between gap-4 pt-2">
               <div className="flex items-center gap-1.5 text-xs text-slate-500">
                 <ShieldCheck className="w-4 h-4 text-[#1746C8]" />
-                <span>Server-verified payment flow</span>
+                <span>Cashfree server-verified flow</span>
               </div>
               <button
                 type="submit"
@@ -486,7 +490,7 @@ export function CheckoutModal({
               >
                 {submitting
                   ? 'Creating Order...'
-                  : configStatus?.razorpayConfigured
+                  : configStatus?.cashfreeConfigured
                     ? `Pay ${formatInr(totalInr)}`
                     : `Place Order · ${formatInr(totalInr)}`}
               </button>

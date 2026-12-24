@@ -261,7 +261,7 @@ export function LandingPage({
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Sparkles className="w-4 h-4 text-[#2361F3] shrink-0 mt-0.5" />
-                  <span><strong>Built for Indian Healthcare:</strong> Razorpay-verified checkout, family profiles, and hospital-ready portals.</span>
+                  <span><strong>Built for Indian Healthcare:</strong> Cashfree UPI-verified checkout, family profiles, and hospital-ready portals.</span>
                 </li>
               </ul>
 
@@ -305,7 +305,7 @@ export function LandingPage({
               {
                 num: '02.',
                 title: 'Order & Track',
-                body: 'Place your order with Razorpay-verified checkout and track manufacturing through delivery.',
+                body: 'Place your order with Cashfree UPI-verified checkout and track manufacturing through delivery.',
               },
               {
                 num: '03.',
@@ -625,8 +625,8 @@ export function LandingPage({
                 support. Enquiries are routed directly to the TapCare partnerships and support team.
               </p>
               <div className="pt-4 border-t border-slate-200 space-y-2 text-sm text-slate-700">
-                <p><strong>Website:</strong> tapcare.life</p>
-                <p><strong>Email:</strong> support@tapcare.life</p>
+                <p><strong>Website:</strong> tapcareforyou.com</p>
+                <p><strong>Email:</strong> support@tapcareforyou.com</p>
                 <p><strong>Security:</strong> Privacy-first opt-in QR/NFC architecture</p>
                 <div className="flex items-center gap-2 text-xs text-slate-500 pt-2">
                   <ShieldCheck className="w-4 h-4 text-[#1746C8]" />
